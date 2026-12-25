@@ -189,13 +189,17 @@ void main(){
   float rift = smoothstep(0.44, 0.62, fbm3(d * 5.0 + vec3(2.0, 5.0, 1.0)));
   float mw = band * (0.30 + 0.95 * cloud) * (1.0 - 0.78 * rift * exp(-pow(lat / 0.085, 2.0)));
   vec3 col = vec3(0.0035, 0.0055, 0.013);
-  col += vec3(0.085, 0.12, 0.24) * mw * 0.30;
-  col += vec3(0.22, 0.17, 0.13) * pow(mw, 2.0) * 0.20;
+  col += vec3(0.085, 0.12, 0.24) * mw * 0.44;
+  col += vec3(0.22, 0.17, 0.13) * pow(mw, 2.0) * 0.30;
   float neb = smoothstep(0.56, 0.86, fbm3(d * 2.2 + 9.0));
-  col += vec3(0.045, 0.09, 0.20) * neb * 0.30;
+  col += vec3(0.045, 0.09, 0.20) * neb * 0.42;
   // restrained cool nebulosity instead of a pink stain
   float neb2 = smoothstep(0.58, 0.90, fbm3(d * 2.8 + 21.0));
-  col += vec3(0.05, 0.09, 0.17) * neb2 * 0.10;
+  col += vec3(0.05, 0.09, 0.17) * neb2 * 0.17;
+  float neb3 = smoothstep(0.64, 0.93, fbm3(d * 2.6 + 4.0));
+  col += vec3(0.13, 0.055, 0.10) * neb3 * 0.55;
+  float neb4 = smoothstep(0.66, 0.94, fbm3(d * 2.0 + 15.0));
+  col += vec3(0.035, 0.105, 0.105) * neb4 * 0.55;
   gl_FragColor = vec4(col, 1.0);
 }`;
 // Procedural deep-space backdrop (no photographs).
@@ -531,14 +535,32 @@ function buildStarfield() {
     return palette[0][0];
   }
   // far sky shell
-  for (let i = 0, n = Math.round(95000 * pop); i < n; i++) {
+  for (let i = 0, n = Math.round(185000 * pop); i < n; i++) {
     const u = rand() * 2 - 1, a = rand() * TAU, s = Math.sqrt(1 - u * u);
     const r = 300 + rand() * 130;
     const mag = Math.pow(rand(), 2.7);
     push(d, s * Math.cos(a) * r, u * r, s * Math.sin(a) * r, pickColor(), (0.24 + 1.7 * mag) * r / 340, 0.16 + 0.84 * mag);
   }
+  // bright star river hugging the Milky Way band — denser, more gorgeous star sea
+  {
+    const L0 = Math.hypot(0.42, 0.80, 0.42);
+    const nx = 0.42 / L0, ny = 0.80 / L0, nz = 0.42 / L0;
+    let b1x = ny, b1y = -nx, b1z = 0; const L1 = Math.hypot(b1x, b1y, b1z); b1x /= L1; b1y /= L1;
+    const b2x = ny * b1z - nz * b1y, b2y = nz * b1x - nx * b1z, b2z = nx * b1y - ny * b1x;
+    for (let i = 0, n = Math.round(60000 * pop); i < n; i++) {
+      const th = rand() * TAU;
+      const lat = (rand() + rand() + rand() + rand() - 2) * 0.085;
+      let dx = b1x * Math.cos(th) + b2x * Math.sin(th) + nx * lat;
+      let dy = b1y * Math.cos(th) + b2y * Math.sin(th) + ny * lat;
+      let dz = b1z * Math.cos(th) + b2z * Math.sin(th) + nz * lat;
+      const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+      const r = 300 + rand() * 125;
+      const mag = Math.pow(rand(), 2.5);
+      push(d, dx * r, dy * r, dz * r, pickColor(), (0.22 + 1.55 * mag) * r / 340, 0.16 + 0.82 * mag);
+    }
+  }
   // mid shell
-  for (let i = 0, n = Math.round(16000 * pop); i < n; i++) {
+  for (let i = 0, n = Math.round(26000 * pop); i < n; i++) {
     const u = rand() * 2 - 1, a = rand() * TAU, s = Math.sqrt(1 - u * u);
     const r = 80 + rand() * 170;
     const mag = Math.pow(rand(), 3.4);
@@ -551,7 +573,19 @@ function buildStarfield() {
     const mag = Math.pow(rand(), 2.6);
     push(d, x, y, z, pickColor(), 0.010 + 0.04 * mag, 0.14 + 0.60 * mag);
   }
-  return makeStars(d, 0, { twinkle: 1 });
+  // hero stars with soft 4-point flares — a touch of sparkle over the sea
+  const hd = newData();
+  for (let i = 0, n = Math.round(2600 * pop); i < n; i++) {
+    const u = rand() * 2 - 1, a = rand() * TAU, s = Math.sqrt(1 - u * u);
+    const r = 300 + rand() * 120;
+    const bright = rand() < 0.35;
+    push(hd, s * Math.cos(a) * r, u * r, s * Math.sin(a) * r,
+      bright ? [1.0, 0.86, 0.68] : pickColor(), 1.0 + rand() * 2.4, 0.55 + rand() * 0.45);
+  }
+  const grp = new THREE.Group();
+  grp.add(makeStars(d, 0, { twinkle: 1 }));
+  grp.add(makeStars(hd, 2, { twinkle: 1 }));
+  return grp;
 }
 scene.add(buildStarfield());
 
@@ -1283,6 +1317,8 @@ function startGreetFx() {
 const tmpPos = new THREE.Vector3();
 const tmpLook = new THREE.Vector3();
 const tmpAhead = new THREE.Vector3();
+const tmpSea = new THREE.Vector3();
+const domeBandN = new THREE.Vector3(0.42, 0.80, 0.42).normalize();
 
 function headState(t) {
   // returns head position + u along combined path
@@ -1390,7 +1426,12 @@ window.addEventListener('beforeunload', () => document.body.classList.add('leavi
     if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
     forward.normalize();
     tmpLook.copy(tmpPos).addScaledVector(forward, 20);
-    tmpLook.lerp(gc, (1 - smoother((t - 0.4) / 3.0)) * 0.9);
+    // opening: look out into the star sea, then swing round to the galaxy
+    if (t < 5.8) {
+      tmpSea.copy(tmpPos).sub(gc).normalize();
+      tmpSea.addScaledVector(domeBandN, -tmpSea.dot(domeBandN)).normalize().multiplyScalar(80).add(tmpPos);
+      tmpLook.lerp(tmpSea, 1 - smoother(t / 4.4));
+    }
     // Spiral phase: keep the galactic core in frame while orbiting down the arm.
     tmpLook.lerp(gc, smooth(t, 4.6, 5.8) * (1 - smooth(t, 10.6, 11.4)));
     // Ribbon leaves the core -> lock onto the tree.
@@ -1459,7 +1500,11 @@ if (params.has('dump')) {
     if (_fwd.lengthSq() < 0.001) _fwd.set(0, 0, -1);
     _fwd.normalize();
     const _look = _p.clone().addScaledVector(_fwd, 20);
-    _look.lerp(gc, (1 - smoother((tt - 0.4) / 3.0)) * 0.9);
+    if (tt < 5.8) {
+      const _sea = _p.clone().sub(gc).normalize();
+      _sea.addScaledVector(domeBandN, -_sea.dot(domeBandN)).normalize().multiplyScalar(80).add(_p);
+      _look.lerp(_sea, 1 - smoother(tt / 4.4));
+    }
     _look.lerp(gc, smooth(tt, 4.6, 5.8) * (1 - smooth(tt, 10.6, 11.4)));
     _look.lerp(treeLook, smoother((tt - 11.4) / 3.8));
     _look.sub(_p).normalize();
