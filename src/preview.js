@@ -605,7 +605,7 @@ scene.add(buildStarfield());
 // Opening fly-through: near stars + streaks around the first camera move, so the
 // Milky Way band opening feels like flying straight through a star field.
 {
-  const a0 = new THREE.Vector3(70, 34, 210), a1 = new THREE.Vector3(76.5, 22.7, 189.8);
+  const a0 = new THREE.Vector3(70, 34, 210), a1 = new THREE.Vector3(80.4, 21.0, 191.8);   // along the initial view/travel direction (matches the opening look)
   const vdir = a1.clone().sub(a0).normalize();
   const p0 = a0.clone().addScaledVector(vdir, -70);
   const p1 = a1.clone().addScaledVector(vdir, 70);
