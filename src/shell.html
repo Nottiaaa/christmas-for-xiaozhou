@@ -10,13 +10,13 @@ button:hover,button:focus-visible{border-color:#eed3a0;background:#242331}button
 .notice{position:fixed;left:50%;bottom:90px;transform:translate(-50%,10px);padding:10px 18px;border-radius:30px;background:#111827c9;color:#fff5dc;font:13px Arial;opacity:0;pointer-events:none;transition:.35s;white-space:nowrap}
 .notice.show{opacity:1;transform:translate(-50%,0)}
 #fallback{display:none;position:fixed;inset:0;place-items:center;text-align:center;padding:30px;z-index:5}#fallback.show{display:grid}#fallback p{max-width:300px;color:#d4c6b4;line-height:1.8}
-#greeting{position:fixed;left:0;right:0;top:4.2vh;text-align:center;pointer-events:none;z-index:3}
-#greeting h1{margin:0;font-family:'LongCang',"Songti SC","Noto Serif SC",serif;font-weight:400;font-size:clamp(30px,3.9vw,54px);letter-spacing:.10em;text-indent:.10em;color:#f4e9d3;text-shadow:0 2px 26px #02030a,0 0 28px rgba(255,214,150,.30)}
+#greeting{position:fixed;left:0;right:0;bottom:1.8vh;text-align:center;pointer-events:none;z-index:3}
+#greeting h1{margin:0;font-family:'LongCang',"Songti SC","Noto Serif SC",serif;font-weight:400;font-size:clamp(28px,3.6vw,50px);letter-spacing:.10em;text-indent:.10em;color:#f4e9d3;text-shadow:0 2px 26px #02030a,0 0 28px rgba(255,214,150,.30)}
 #greeting .rule{width:min(26vw,220px);height:1px;margin:1.0em auto .8em;background:linear-gradient(90deg,transparent,rgba(240,215,170,.55),transparent);transform:scaleX(0);transform-origin:center;transition:transform 1.4s ease 1.7s}
 body.greet-solid #greeting .rule{transform:scaleX(1)}
 #greeting p{margin:0;font-family:'Caveat',Georgia,serif;font-size:clamp(20px,2.1vw,30px);letter-spacing:.05em;color:#e6d8be}
 #greeting h1 span,#greeting p span{display:inline-block;opacity:0;transition:opacity .7s ease}
-#greetFx{position:fixed;left:0;top:0;width:100%;height:30vh;pointer-events:none;z-index:3;opacity:0;transition:opacity .5s ease}
+#greetFx{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3;opacity:0;transition:opacity .5s ease}
 body.greeted #greetFx{opacity:1}
 body.greet-solid #greetFx{opacity:0}
 body.greet-solid #greeting h1 span,body.greet-solid #greeting p span{opacity:1}

@@ -458,7 +458,11 @@ function buildTransitStars(R, warm, phaseShift, style = 'spiral', dens = 1) {
 function buildStarCluster(R, warm) {
   const d = newData();
   const pop = mobile() ? 0.5 : 1;
-  const pal = warm
+  const pal = warm === 'violet'
+    ? (k) => k < 0.5 ? mix([0.72, 0.52, 1.0], [0.9, 0.72, 1.0], rand())
+           : k < 0.85 ? mix([0.95, 0.78, 1.0], [1.0, 0.9, 1.0], rand())
+                     : mix([1.0, 0.62, 0.84], [1.0, 0.82, 0.95], rand())
+    : warm
     ? (k) => k < 0.45 ? mix([1.0, 0.80, 0.46], [1.0, 0.94, 0.76], rand())
            : k < 0.85 ? mix([1.0, 0.88, 0.66], [1.0, 0.96, 0.88], rand())
                      : mix([1.0, 0.62, 0.38], [1.0, 0.82, 0.56], rand())
@@ -807,8 +811,8 @@ const approach = new THREE.CatmullRomCurve3([
 // spherical star cluster.
 const routeClusters = [];
 {
-  const cA = approach.getPointAt(0.36);
-  const tanA = approach.getTangentAt(0.36).normalize();
+  const cA = approach.getPointAt(0.28);
+  const tanA = approach.getTangentAt(0.28).normalize();
   const RA = 24;
   const gA = new THREE.Group();
   gA.position.copy(cA);
@@ -822,10 +826,10 @@ const routeClusters = [];
   scene.add(gA);
   routeClusters.push(gA);
 
-  const cB = approach.getPointAt(0.70);
+  const cB = approach.getPointAt(0.78);
   const gB = new THREE.Group();
   gB.position.copy(cB);
-  gB.add(buildStarCluster(10, false));
+  gB.add(buildStarCluster(11, 'violet'));
   scene.add(gB);
   routeClusters.push(gB);
 }
@@ -1183,10 +1187,11 @@ if (STILL) {
 // Star-dust greeting: sample the handwriting glyphs, let particles converge from left to
 // right, then solidify into the DOM text (greet-solid).
 let greetFxStarted = false;
+let greetBurstAt = -1;
 function startGreetFx() {
   if (greetFxStarted) return;
   greetFxStarted = true;
-  const finish = () => {
+  const finishDom = () => {
     document.body.classList.add('greet-solid');
     document.querySelectorAll('#greeting h1 span, #greeting p span').forEach(sp => { sp.style.transition = 'none'; sp.style.opacity = '1'; });
     const fxEl = document.getElementById('greetFx');
@@ -1194,25 +1199,26 @@ function startGreetFx() {
     const ruleEl = document.querySelector('#greeting .rule');
     if (ruleEl) { ruleEl.style.transition = 'none'; ruleEl.style.transform = 'scaleX(1)'; }
   };
-  if (reduced) { finish(); return; }
+  if (reduced) { finishDom(); return; }
   document.fonts.ready.then(() => {
     try {
       const fx = document.getElementById('greetFx');
-      if (!fx) { finish(); return; }
+      if (!fx) { finishDom(); return; }
       const dpr = Math.min(devicePixelRatio || 1, 2);
-      const W = innerWidth;
-      const H = Math.max(240, Math.round(innerHeight * 0.30));
+      const W = innerWidth, H = innerHeight;
       fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr);
-      fx.style.height = H + 'px';
       const ctx = fx.getContext('2d');
       ctx.scale(dpr, dpr);
 
+      // sample the glyph pixels of the (invisible) DOM handwriting
       const off = document.createElement('canvas'); off.width = W; off.height = H;
       const oc = off.getContext('2d');
       oc.fillStyle = '#fff'; oc.textAlign = 'center'; oc.textBaseline = 'middle';
+      let gl = W, gt = H, gr = 0, gb = 0;
       document.querySelectorAll('#greeting h1 span, #greeting p span').forEach(sp => {
         const r = sp.getBoundingClientRect();
-        if (!r.width || r.top > H || r.bottom < 0) return;
+        if (!r.width) return;
+        gl = Math.min(gl, r.left); gt = Math.min(gt, r.top); gr = Math.max(gr, r.right); gb = Math.max(gb, r.bottom);
         const cs = getComputedStyle(sp);
         oc.font = cs.fontSize + ' ' + cs.fontFamily;
         oc.fillText(sp.textContent, r.left + r.width / 2, r.top + r.height / 2);
@@ -1224,37 +1230,50 @@ function startGreetFx() {
       let minX = W, maxX = 0;
       for (const q of pts) { if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; }
       const rnd = Math.random;
-      const P = pts.map(q => ({
-        tx: q[0], ty: q[1],
-        sx: q[0] + (rnd() * 2 - 1) * 90, sy: q[1] + (rnd() * 2 - 1) * 60,
-        delay: 0.12 + ((q[0] - minX) / Math.max(1, maxX - minX)) * 1.35 + rnd() * 0.12,
-        dur: 0.65 + rnd() * 0.45, tw: rnd() * 6.28
-      }));
+      const P = pts.map(q => {
+        const a = rnd() * 6.283;
+        return {
+          tx: q[0], ty: q[1],
+          sx: q[0] + (rnd() * 2 - 1) * 90, sy: q[1] + (rnd() * 2 - 1) * 60,
+          delay: 0.12 + ((q[0] - minX) / Math.max(1, maxX - minX)) * 1.35 + rnd() * 0.12,
+          dur: 0.65 + rnd() * 0.45, tw: rnd() * 6.28,
+          bx: Math.cos(a), by: Math.sin(a), bsp: 25 + rnd() * 130, big: rnd() < 0.07
+        };
+      });
       const t0 = performance.now();
       const total = 2.9;
-      let fxDone = false;
-      const finishOnce = () => { if (fxDone) return; fxDone = true; finish(); };
-      setTimeout(finishOnce, 4500);   // safety net: solidify even if rAF is throttled
+      // click inside the greeting → stardust bursts then re-forms
+      window.addEventListener('pointerdown', (e) => {
+        if (e.clientX >= gl - 30 && e.clientX <= gr + 30 && e.clientY >= gt - 20 && e.clientY <= gb + 20) {
+          greetBurstAt = performance.now();
+        }
+      });
+      let frameNo = 0;
       const frame = (now) => {
-        if (fxDone) return;
+        frameNo++;
         const el = (now - t0) / 1000;
+        const bt = greetBurstAt >= 0 ? (now - greetBurstAt) / 1000 : -1;
+        const bk = bt >= 0 && bt < 1.8 ? Math.sin(Math.PI * Math.min(1, bt / 1.8)) : 0;
+        const active = el < total || bk > 0;
+        if (!active && (frameNo % 3)) { requestAnimationFrame(frame); return; }
         ctx.clearRect(0, 0, W, H);
         for (const p of P) {
           const u = (el - p.delay) / p.dur;
           if (u <= 0) continue;
-          const e = 1 - Math.pow(1 - Math.min(1, u), 3);
-          const px = p.sx + (p.tx - p.sx) * e;
-          const py = p.sy + (p.ty - p.sy) * e;
-          const a = Math.min(1, u * 2.5) * (0.55 + 0.45 * Math.sin(now * 0.004 + p.tw));
+          const e = u >= 1 ? 1 : 1 - Math.pow(1 - u, 3);
+          let px = p.sx + (p.tx - p.sx) * e;
+          let py = p.sy + (p.ty - p.sy) * e;
+          let a = u < 1 ? Math.min(1, u * 2.5) * (0.55 + 0.45 * Math.sin(now * 0.004 + p.tw))
+                         : 0.85 + 0.15 * Math.sin(now * 0.0028 + p.tw);
+          if (bk > 0) { px += p.bx * p.bsp * bk; py += p.by * p.bsp * bk; a = Math.min(1, a + bk * 0.25); }
           ctx.fillStyle = 'rgba(255,238,208,' + Math.max(0, a).toFixed(3) + ')';
-          ctx.fillRect(px - 0.9, py - 0.9, 1.8, 1.8);
+          if (p.big) ctx.fillRect(px - 1.8, py - 1.8, 3.6, 3.6);
+          else ctx.fillRect(px - 1.1, py - 1.1, 2.2, 2.2);
         }
-        if (el < total) { requestAnimationFrame(frame); return; }
-        fx.style.opacity = '0';
-        finishOnce();
+        requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
-    } catch (err) { finish(); }
+    } catch (err) { finishDom(); }
   });
 }
 
