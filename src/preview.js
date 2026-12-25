@@ -1380,6 +1380,51 @@ function startGreetFx() {
   });
 }
 
+// Star-dust "Tap to view": the opening prompt is drawn from starlight (same idea as the
+// greeting), twinkling until the journey starts, then fading away.
+function startTapFx() {
+  if (reduced) return;
+  const el = document.querySelector('#tapHint .th-text');
+  const fx = document.getElementById('tapFx');
+  if (!el || !fx) return;
+  document.fonts.ready.then(() => {
+    try {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const W = innerWidth, H = innerHeight;
+      fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr);
+      fx.style.width = W + 'px'; fx.style.height = H + 'px';
+      const ctx = fx.getContext('2d'); ctx.scale(dpr, dpr);
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const off = document.createElement('canvas'); off.width = W; off.height = H;
+      const oc = off.getContext('2d');
+      oc.fillStyle = '#fff'; oc.textAlign = 'center'; oc.textBaseline = 'middle';
+      oc.font = cs.fontSize + ' ' + cs.fontFamily;
+      if ('letterSpacing' in oc) oc.letterSpacing = cs.letterSpacing || '0px';
+      oc.fillText(el.textContent, r.left + r.width / 2, r.top + r.height / 2);
+      const data = oc.getImageData(0, 0, W, H).data;
+      const pts = [];
+      const x0 = Math.max(0, Math.floor(r.left) - 2), x1 = Math.min(W - 1, Math.ceil(r.right) + 2);
+      const y0 = Math.max(0, Math.floor(r.top) - 2), y1 = Math.min(H - 1, Math.ceil(r.bottom) + 2);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
+        if (data[(y * W + x) * 4 + 3] > 90 && Math.random() < 0.5) pts.push([x, y]);
+      const P = pts.map(q => ({ x: q[0], y: q[1], tw: Math.random() * 6.28, sp: 0.0028 + Math.random() * 0.002 }));
+      const frame = (now) => {
+        if (document.body.classList.contains('journey')) return;   // CSS fades the canvas out; keep last frame
+        ctx.clearRect(0, 0, W, H);
+        for (const p of P) {
+          const a = 0.55 + 0.45 * Math.sin(now * p.sp + p.tw);
+          ctx.fillStyle = 'rgba(245,232,207,' + a.toFixed(3) + ')';
+          ctx.fillRect(p.x - 1.05, p.y - 1.05, 2.1, 2.1);
+        }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    } catch (e) {}
+  });
+}
+startTapFx();
+
 /* =====================================================================
    8. Animate
    ===================================================================== */
