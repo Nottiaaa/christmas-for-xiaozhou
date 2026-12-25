@@ -33,10 +33,7 @@ body.journey #preview-tools{display:none}
 <canvas id="scene" aria-label="可拖动旋转的三维银河圣诞树"></canvas><div class="vignette"></div>
 <header class="top"><div class="signature"><span class="mark"></span>FOR XIAOZHOU</div><div class="date">25 DEC · 2026</div></header>
 <div class="copy"><h1>圣诞快乐，小周。</h1><div class="line"></div><p></p></div>
-<nav id="preview-tools" aria-label="预览控制">
-  <button id="start">开始旅程</button>
-  <button id="jump">直接看圣诞树</button>
-</nav>
+
 <button id="music" aria-label="播放音乐" aria-pressed="false" title="播放音乐">♪</button>
 <div id="orbit-hint">拖动旋转 · 滚轮或双指缩放</div>
 <div id="notice" class="notice" role="status"></div>
@@ -888,12 +885,7 @@ function begin() {
   document.body.classList.add('journey');
   startMusic();
 }
-document.getElementById('start').onclick = begin;
-document.getElementById('jump').onclick = () => {
-  begin();
-  skipped = true; journey = 32; elapsed = 32;
-  document.body.classList.add('skipped');
-};
+
 canvas.addEventListener('pointerup', begin, { once: true });
 
 if (reduced) document.body.classList.add('journey');

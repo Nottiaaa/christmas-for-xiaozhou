@@ -843,12 +843,7 @@ function begin() {
   document.body.classList.add('journey');
   startMusic();
 }
-document.getElementById('start').onclick = begin;
-document.getElementById('jump').onclick = () => {
-  begin();
-  skipped = true; journey = 32; elapsed = 32;
-  document.body.classList.add('skipped');
-};
+
 canvas.addEventListener('pointerup', begin, { once: true });
 
 if (reduced) document.body.classList.add('journey');
