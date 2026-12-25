@@ -377,7 +377,7 @@ function fbmJS(x, y) {
 
 
 // star layer for the galaxies we fly through (volumetric, own colour palette)
-function buildTransitStars(R, warm, phaseShift, style = 'spiral') {
+function buildTransitStars(R, warm, phaseShift, style = 'spiral', dens = 1) {
   const d = newData();
   const pop = mobile() ? 0.5 : 1;
   const pal = warm
@@ -388,7 +388,7 @@ function buildTransitStars(R, warm, phaseShift, style = 'spiral') {
            : k < 0.86 ? mix([0.72, 0.83, 1.0], [0.92, 0.96, 1.0], rand())
                      : mix([1.0, 0.82, 0.58], [1.0, 0.93, 0.8], rand());
   const sizeK = R / GAL.R;
-  const n = Math.round(24000 * pop);
+  const n = Math.round(24000 * pop * dens);
   if (style === 'elliptical') {
     // smooth ellipsoid — no arms
     for (let i = 0; i < n; i++) {
@@ -443,7 +443,7 @@ function buildTransitStars(R, warm, phaseShift, style = 'spiral') {
     }
   }
   if (style !== 'elliptical') {
-    const nBulge = Math.round(6000 * pop);
+    const nBulge = Math.round(6000 * pop * dens);
     for (let i = 0; i < nBulge; i++) {
       const sc = 0.030 + Math.pow(rand(), 1.7) * 0.115;
       const x = gauss() * sc * R * 0.95, y = gauss() * sc * R * 0.62, z = gauss() * sc * R * 0.48;
@@ -570,12 +570,45 @@ const FAR_SPECS = [
   [288, 43, -374, 48, -0.6, 0.6, -1.0, true, 5.8, 'elliptical'],
   [-79, 151, -302, 35, -1.35, 0.2, 0.3, false, 6.6, 'spiral4'],
   [209, -94, -238, 33, -1.5, 0.3, 0.7, true, 7.4, 'irregular'],
-  [-390, 20, -560, 30, -0.7, 0.4, -0.6, false, 8.1, 'irregular']
+  [-390, 20, -560, 30, -0.7, 0.4, -0.6, false, 8.1, 'irregular'],
+  // a full 360-degree spread so the universe never runs out around the tree
+  [170, 180, 330, 50, -0.5, 0.4, 0.3, false, 9.1, 'spiral'],
+  [-230, 120, 300, 45, -0.3, 0.8, 1.0, true, 9.9, 'spiral4'],
+  [-60, -140, 420, 55, -0.6, 0.2, 0.4, true, 10.7, 'elliptical'],
+  [250, -160, 280, 45, -1.3, 0.3, 0.6, false, 11.4, 'spiral4'],
+  [420, 40, 60, 50, -0.4, 0.5, 0.2, true, 12.2, 'spiral'],
+  [-420, 30, 80, 50, -0.6, 0.7, 0.8, false, 12.9, 'edgeon'],
+  [-50, 380, 120, 45, -0.3, 0.4, 0.5, true, 13.6, 'irregular'],
+  [120, -360, 150, 40, -1.2, 0.3, 0.2, false, 14.3, 'elliptical'],
+  [330, 250, -140, 45, -0.5, 0.6, 0.9, true, 15.0, 'spiral'],
+  [-330, -220, -120, 45, -0.4, 0.3, 0.6, false, 15.8, 'spiral4'],
+  [60, 420, -100, 40, -1.4, 0.2, 0.4, true, 16.5, 'edgeon'],
+  [-140, -380, -80, 40, -0.3, 0.5, 0.7, false, 17.1, 'irregular'],
+  [0, 0, 430, 55, -0.6, 0.2, 0.3, true, 17.9, 'spiral4'],
+  [0, 0, -480, 60, -0.4, 0.3, 0.5, false, 18.6, 'spiral'],
+  [-321, -69, 34, 34, -0.35, 0.3, 0.5, true, 19.0, 'spiral', 0.45],
+  [-379, -28, 123, 40, -0.35, 0.3, 0.5, false, 19.7, 'spiral4', 0.45],
+  [-406, 33, 234, 46, -0.35, 0.3, 0.5, true, 20.4, 'elliptical', 0.45],
+  [-240, 69, 216, 52, -0.35, 0.3, 0.5, false, 21.1, 'irregular', 0.45],
+  [-230, -83, 317, 58, -1.35, 0.3, 0.5, true, 21.8, 'edgeon', 0.45],
+  [-191, -33, 428, 34, -0.35, 0.3, 0.5, false, 22.5, 'spiral', 0.45],
+  [-68, 23, 322, 40, -0.35, 0.3, 0.5, true, 23.2, 'spiral4', 0.45],
+  [0, 83, 391, 46, -0.35, 0.3, 0.5, false, 23.9, 'elliptical', 0.45],
+  [96, -98, 450, 52, -0.35, 0.3, 0.5, true, 24.6, 'irregular', 0.45],
+  [134, -23, 301, 58, -1.35, 0.3, 0.5, false, 25.3, 'edgeon', 0.45],
+  [235, 28, 323, 34, -0.35, 0.3, 0.5, true, 26.0, 'spiral', 0.45],
+  [342, 98, 308, 40, -0.35, 0.3, 0.5, false, 26.7, 'spiral4', 0.45],
+  [280, -69, 161, 46, -0.35, 0.3, 0.5, true, 27.4, 'elliptical', 0.45],
+  [379, -28, 123, 52, -0.35, 0.3, 0.5, false, 28.1, 'irregular', 0.45],
+  [466, 33, 49, 58, -1.35, 0.3, 0.5, true, 28.8, 'edgeon', 0.45],
+  [321, 69, -34, 34, -0.35, 0.3, 0.5, false, 29.5, 'spiral', 0.45],
+  [372, -83, -121, 40, -0.35, 0.3, 0.5, true, 30.2, 'spiral4', 0.45],
+  [406, -33, -234, 46, -0.35, 0.3, 0.5, false, 30.9, 'elliptical', 0.45]
 ];
-for (const [x, y, z, R, rx, ry, rz, warm, ps, style] of FAR_SPECS) {
+for (const [x, y, z, R, rx, ry, rz, warm, ps, style, dens = 1] of FAR_SPECS) {
   const grp = new THREE.Group();
   grp.position.set(x, y, z); grp.rotation.set(rx, ry, rz);
-  grp.add(buildTransitStars(R, warm, ps, style));
+  grp.add(buildTransitStars(R, warm, ps, style, dens));
   distantGalaxies.add(grp);
 }
 // many tiny unresolved galaxies across the deep field
@@ -1021,6 +1054,7 @@ window.__camDbg = { origin: origin.toArray(), OR, OTH, keys: camKeys.map(k => [k
    7. Interaction / UI
    ===================================================================== */
 let yaw = 0, targetYaw = 0, pitch = 0, targetPitch = 0, zoom = 1, targetZoom = 1;
+if (params.has('yaw')) yaw = targetYaw = parseFloat(params.get('yaw')) || 0;   // debug: inspect the 360° field
 let paused = reduced, started = false, drag = false, lastX = 0, lastY = 0, moved = false, pointers = new Map(), lastPinch = 0;
 let journey = 0, elapsed = 0, last = performance.now(), frames = 0;
 
