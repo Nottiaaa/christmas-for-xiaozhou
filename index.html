@@ -228,6 +228,7 @@ void main(){
 // (ESO/S. Brunier, CC BY 4.0 — see README). Replaces the procedural dome.
 const skyTex = new THREE.TextureLoader().load('./assets/milkyway.jpg');
 skyTex.colorSpace = THREE.SRGBColorSpace;
+skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 const domeMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, depthTest: false, color: new THREE.Color(0.78, 0.80, 0.86) });
 const dome = new THREE.Mesh(new THREE.SphereGeometry(620, 48, 32), domeMat);
 dome.rotation.y = 2.35;
@@ -295,9 +296,9 @@ void main(){
   float dustN = 0.42 + 0.80 * fbm(p * 11.0 + uSeed * 5.0 + 37.0);
   float dust = clamp(dsum * dustN * 1.6, 0.0, 1.0) * smoothstep(0.05, 0.16, r) * (1.0 - smoothstep(0.78, 0.98, r));
 
-  vec3 cArm = vec3(0.34, 0.47, 0.95);
-  vec3 cYoung = vec3(0.72, 0.84, 1.0);
-  vec3 cDisk = vec3(0.42, 0.47, 0.66);
+  vec3 cArm = vec3(0.44, 0.54, 0.88);
+  vec3 cYoung = vec3(0.82, 0.88, 0.97);
+  vec3 cDisk = vec3(0.48, 0.50, 0.62);
   vec3 cBulge = vec3(1.0, 0.70, 0.42);
   vec3 cCore = vec3(1.0, 0.86, 0.62);
   vec3 cHii = vec3(1.0, 0.42, 0.46);
@@ -366,8 +367,8 @@ function buildGalaxyParticles() {
     const x = Math.cos(th) * rr * R, y = Math.sin(th) * rr * R, z = gauss() * (0.006 + 0.018 * r) * R;
     let c;
     const k = rand();
-    if (k < 0.52) c = mix([0.36, 0.58, 1.0], [0.62, 0.78, 1.0], rand());
-    else if (k < 0.80) c = mix([0.72, 0.82, 1.0], [0.92, 0.95, 1.0], rand());
+    if (k < 0.52) c = mix([0.43, 0.58, 0.95], [0.66, 0.78, 0.98], rand());
+    else if (k < 0.80) c = mix([0.76, 0.83, 0.98], [0.93, 0.95, 1.0], rand());
     else if (k < 0.94) c = mix([1.0, 0.80, 0.55], [1.0, 0.92, 0.80], rand());
     else c = mix([1.0, 0.60, 0.40], [1.0, 0.78, 0.52], rand());
     const mag = Math.pow(rand(), 4.0);
