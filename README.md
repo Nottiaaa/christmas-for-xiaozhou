@@ -32,3 +32,18 @@
 - 需要联网加载 Three.js CDN；无网络时显示提示。
 - 无头环境下无法人眼审片；本版本的数值与结构验收已通过，最终构图请人工确认（见关键帧截图 `frames/key-*.png`）。
 - 未使用任何真实天文影像，所有天体均为程序化生成，不涉及影像授权。
+
+## 真实天文影像素材（背景/穿越星系）
+
+均为 NASA/ESA/STScI 公有领域（Public domain）影像，下载自 Wikimedia Commons，文件名与出处见 `assets/SOURCES.json`。
+
+- `gal-01.jpg` — File:Hubble2005-01-barred-spiral-galaxy-NGC1300.jpg · Public domain · NASA, ESA, and The Hubble Heritage Team STScI/AURA) · https://commons.wikimedia.org/wiki/File:Hubble2005-01-barred-spiral-galaxy-NGC1300.jpg
+- `gal-02.jpg` — File:Messier83 - Heic1403a.jpg · Public domain · Credit: NASA, ESA, and the Hubble Heritage Team (STScI/AURA)
+
+Acknowledgement: William Blair (Johns Hopkins University) · https://commons.wikimedia.org/wiki/File:Messier83_-_Heic1403a.jpg
+- `gal-03.jpg` — File:NGC 2683 Spiral galaxy.jpg · Public domain · NASA · https://commons.wikimedia.org/wiki/File:NGC_2683_Spiral_galaxy.jpg
+- `gal-04.jpg` — File:M104 ngc4594 sombrero galaxy hi-res.jpg · Public domain · NASA/ESA and The Hubble Heritage Team (STScI/AURA) · https://commons.wikimedia.org/wiki/File:M104_ngc4594_sombrero_galaxy_hi-res.jpg
+- `gal-05.jpg` — File:Messier51 sRGB.jpg · Public domain · NASA and European Space Agency · https://commons.wikimedia.org/wiki/File:Messier51_sRGB.jpg
+- `gal-08.jpg` — File:UGC 1810 and UGC 1813 in Arp 273 (captured by the Hubble Space Telescope).jpg · Public domain · NASA, ESA, and the Hubble Heritage Team (STScI/AURA) · https://commons.wikimedia.org/wiki/File:UGC_1810_and_UGC_1813_in_Arp_273_(captured_by_the_Hubble_Space_Telescope).jpg
+- `gal-09.jpg` — File:Blackeyegalaxy.jpg · Public domain · NASA and The Hubble Heritage Team (AURA/STScI) · https://commons.wikimedia.org/wiki/File:Blackeyegalaxy.jpg
+- `gal-10.jpg` — File:Stephan's Quintet Hubble 2009.full.jpg · Public domain · NASA, ESA, and the Hubble SM4 ERO Team · https://commons.wikimedia.org/wiki/File:Stephan%27s_Quintet_Hubble_2009.full.jpg

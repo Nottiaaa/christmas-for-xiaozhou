@@ -467,37 +467,50 @@ function buildStarfield() {
 scene.add(buildStarfield());
 
 /* =====================================================================
-   3b. Multi-scale deep field: distant galaxies use the SAME full-quality
-   flocculent galaxy shader as the main galaxy — only seed, arm count and
-   pitch, tint, dust, core scale and inclination differ. Same kind of
-   object at different distances: never simplified blobs or cloned stickers.
+   3b. Multi-scale deep field: REAL galaxy photographs (NASA/ESA/STScI,
+   public domain — see assets/SOURCES.json) serve as the distant galaxy
+   billboards. Photographic galaxies read as a real universe; the procedural
+   shader stays reserved for the main galaxy (and the flies-through ones).
    ===================================================================== */
 const distantGalaxies = new THREE.Group();
 scene.add(distantGalaxies);
-function addFarGalaxy(x, y, z, r, rx, ry, rz, params) {
-  const mat = galaxyMaterial({ ...params, radius: r });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.56, r * 2.56), mat);
+const galaxyTexLoader = new THREE.TextureLoader();
+const galaxyPhotoPaths = Array.from({ length: 10 }, (_, i) => './assets/gal-' + String(i + 1).padStart(2, '0') + '.jpg');
+const galaxyPhotos = galaxyPhotoPaths.map(p => galaxyTexLoader.load(p));
+function addPhotoGalaxy(parent, x, y, z, w, rx, ry, rz, tex, bright) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: tex }, uBright: { value: bright } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform sampler2D map; uniform float uBright; varying vec2 vUv;
+      void main(){
+        vec3 c = texture2D(map, vUv).rgb;
+        float rr = length(vUv - 0.5);
+        float edge = 1.0 - smoothstep(0.36, 0.5, rr);
+        gl_FragColor = vec4(c * uBright * edge, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w), mat);
   mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz);
   mesh.frustumCulled = false;
-  distantGalaxies.add(mesh);
+  parent.add(mesh);
   return mesh;
 }
 const FAR_SPECS = [
-  // x, y, z, r, rx, ry, rz, { seed, arms, pitch, tint, bright, blur, core }
-  [-210, 90, -330, 24, -0.5, 0.3, 0.6, { seed: 1, arms: 2, pitch: 3.0, tint: [0.92, 0.95, 1.02], bright: 0.26, blur: 2.0, core: 2.0 }],
-  [240, 70, -400, 30, -1.25, 0.2, -0.4, { seed: 2, arms: 4, pitch: 3.6, tint: [1.02, 0.96, 0.86], bright: 0.24, blur: 2.4, core: 2.2 }],
-  [-320, -50, -260, 16, -0.2, 0.9, 1.2, { seed: 3, arms: 2, pitch: 4.0, tint: [1.06, 0.93, 0.8], bright: 0.22, blur: 2.2, core: 2.4 }],
-  [150, -120, -380, 20, -1.42, 0.4, 1.0, { seed: 4, arms: 2, pitch: 2.7, tint: [0.92, 0.95, 1.0], bright: 0.22, blur: 1.8, core: 2.0 }],
-  [60, 150, -460, 28, -0.4, 0.5, -0.8, { seed: 5, arms: 4, pitch: 3.4, tint: [0.94, 0.96, 1.02], bright: 0.22, blur: 2.5, core: 2.2 }],
-  [-150, -160, -240, 14, -1.45, 0.1, 0.5, { seed: 6, arms: 2, pitch: 3.8, tint: [1.04, 0.96, 0.86], bright: 0.20, blur: 2.3, core: 2.4 }],
-  [320, 40, -440, 18, -0.6, 0.6, -1.0, { seed: 7, arms: 4, pitch: 2.9, tint: [1.0, 0.94, 0.86], bright: 0.22, blur: 2.0, core: 2.2 }],
-  [-60, 130, -300, 13, -1.35, 0.2, 0.3, { seed: 8, arms: 2, pitch: 3.5, tint: [1.05, 0.93, 0.8], bright: 0.20, blur: 2.3, core: 2.4 }],
-  [210, -80, -200, 11, -1.5, 0.3, 0.7, { seed: 9, arms: 2, pitch: 3.2, tint: [0.9, 0.94, 1.02], bright: 0.20, blur: 1.9, core: 2.0 }],
-  [-280, 10, -430, 26, -0.7, 0.4, -0.6, { seed: 10, arms: 4, pitch: 3.1, tint: [1.02, 0.95, 0.84], bright: 0.22, blur: 2.2, core: 2.2 }]
+  // x, y, z, width, rx, ry, rz, photo#, brightness -- placed away from the main galaxy
+  [-330, 170, -520, 85, -0.5, 0.3, 0.6, 0, 0.42],
+  [330, 150, -560, 105, -1.25, 0.2, -0.4, 1, 0.40],
+  [-430, -70, -380, 60, -0.2, 0.9, 1.2, 2, 0.42],
+  [250, -190, -500, 75, -1.42, 0.4, 1.0, 3, 0.40],
+  [70, 240, -600, 95, -0.4, 0.5, -0.8, 4, 0.36],
+  [-240, -230, -400, 55, -1.45, 0.1, 0.5, 5, 0.38],
+  [400, 60, -520, 70, -0.6, 0.6, -1.0, 6, 0.40],
+  [-110, 210, -420, 50, -1.35, 0.2, 0.3, 7, 0.38],
+  [290, -130, -330, 46, -1.5, 0.3, 0.7, 8, 0.38],
+  [-390, 20, -560, 95, -0.7, 0.4, -0.6, 9, 0.38]
 ];
-for (const [x, y, z, r, rx, ry, rz, params] of FAR_SPECS) {
-  addFarGalaxy(x, y, z, r, rx, ry, rz, params);
-}
+for (const [x, y, z, w, rx, ry, rz, idx, bright] of FAR_SPECS) addPhotoGalaxy(distantGalaxies, x, y, z, w, rx, ry, rz, galaxyPhotos[idx], bright);
 // many tiny unresolved galaxies across the deep field
 {
   const tiny = newData();
@@ -686,25 +699,21 @@ const approach = new THREE.CatmullRomCurve3([
   treeBase.clone()
 ]);
 
-// two more galaxies directly on the ribbon's route: after the main galaxy core the
-// journey flies straight through these two before reaching the tree.
+// two more galaxies directly on the ribbon's route: real photographs, plane set
+// perpendicular to the path so the journey genuinely flies through them.
 const routeGalaxies = [];
 {
   const specs = [
-    { f: 0.36, R: 16, seed: 21, arms: 2, pitch: 3.0, tint: [0.9, 0.95, 1.05], bright: 0.8, dust: 0.85, core: 1.0 },
-    { f: 0.70, R: 11, seed: 33, arms: 4, pitch: 3.4, tint: [1.06, 0.95, 0.82], bright: 0.8, dust: 0.8, core: 1.1 }
+    { f: 0.36, w: 44, photo: 0, bright: 0.18 },
+    { f: 0.70, w: 30, photo: 4, bright: 0.18 }
   ];
-  for (const g of specs) {
-    const c = approach.getPointAt(g.f);
-    const tan = approach.getTangentAt(g.f).normalize();
-    const mat = galaxyMaterial({ ...g, radius: g.R });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(g.R * 2.56, g.R * 2.56), mat);
-    mesh.position.copy(c);
+  for (const sp of specs) {
+    const c = approach.getPointAt(sp.f);
+    const tan = approach.getTangentAt(sp.f).normalize();
+    const mesh = addPhotoGalaxy(scene, c.x, c.y, c.z, sp.w, 0, 0, 0, galaxyPhotos[sp.photo], sp.bright);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
-    mesh.rotateZ(g.f * 7.0);
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    routeGalaxies.push({ mat, bright: g.bright });
+    mesh.rotateZ(sp.f * 7.0);
+    routeGalaxies.push({ mat: mesh.material, bright: sp.bright });
   }
 }
 
@@ -1079,7 +1088,8 @@ function animate(now) {
   // Fade the galaxy strongly as the tree becomes the sole subject.
   const galaxyFade = 1 - 0.80 * smooth(t, 13, 24);
   galaxyMat.uniforms.uBright.value = galaxyFade * (1 - 0.78 * inside);
-  for (const g of routeGalaxies) g.mat.uniforms.uBright.value = g.bright * galaxyFade;
+  const routeVis = smooth(t, 11.4, 12.2);
+  for (const g of routeGalaxies) g.mat.uniforms.uBright.value = g.bright * galaxyFade * routeVis;
   for (const obj of galaxySpin.children) {
     if (obj.isPoints && obj.material && obj.material.uniforms && obj.material.uniforms.uAlphaMul) {
       obj.material.uniforms.uAlphaMul.value = galaxyFade * (1 - 0.78 * inside);
