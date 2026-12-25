@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#03050c"><title>卡冈图雅</title><meta name="description" content="Do not go gentle into that good night. — A Christmas tree across the stars."><style>
-@font-face{font-family:'MaShanZheng';src:url('./assets/fonts/mashanzheng.woff2') format('woff2');font-display:swap}
+@font-face{font-family:'LongCang';src:url('./assets/fonts/longcang.woff2') format('woff2');font-display:swap}
 @font-face{font-family:'Caveat';src:url('./assets/fonts/caveat.woff2') format('woff2');font-display:swap}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#03050c;color:#f5eee0;font-family:Georgia,"Noto Serif CJK SC","Noto Serif SC","Songti SC",serif}
 #scene{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}#scene:active{cursor:grabbing}
@@ -11,7 +11,7 @@ button:hover,button:focus-visible{border-color:#eed3a0;background:#242331}button
 .notice.show{opacity:1;transform:translate(-50%,0)}
 #fallback{display:none;position:fixed;inset:0;place-items:center;text-align:center;padding:30px;z-index:5}#fallback.show{display:grid}#fallback p{max-width:300px;color:#d4c6b4;line-height:1.8}
 #greeting{position:fixed;left:0;right:0;top:4.2vh;text-align:center;pointer-events:none;z-index:3}
-#greeting h1{margin:0;font-family:'MaShanZheng',"Songti SC","Noto Serif SC",serif;font-weight:400;font-size:clamp(26px,3.4vw,48px);letter-spacing:.12em;text-indent:.12em;color:#f4e9d3;text-shadow:0 2px 26px #02030a,0 0 28px rgba(255,214,150,.30)}
+#greeting h1{margin:0;font-family:'LongCang',"Songti SC","Noto Serif SC",serif;font-weight:400;font-size:clamp(30px,3.9vw,54px);letter-spacing:.10em;text-indent:.10em;color:#f4e9d3;text-shadow:0 2px 26px #02030a,0 0 28px rgba(255,214,150,.30)}
 #greeting .rule{width:min(26vw,220px);height:1px;margin:1.0em auto .8em;background:linear-gradient(90deg,transparent,rgba(240,215,170,.55),transparent);transform:scaleX(0);transform-origin:center;transition:transform 1.4s ease 1.7s}
 body.greet-solid #greeting .rule{transform:scaleX(1)}
 #greeting p{margin:0;font-family:'Caveat',Georgia,serif;font-size:clamp(20px,2.1vw,30px);letter-spacing:.05em;color:#e6d8be}
@@ -833,22 +833,32 @@ const approach = new THREE.CatmullRomCurve3([
   treeBase.clone()
 ]);
 
-// two spherical star clusters directly on the ribbon's route: the camera flies through
-// their volume (stars all around, real parallax) instead of a flat disc sprite.
+// On the ribbon's route after the main galaxy core: one full spiral galaxy to fly
+// straight through (same disc shader + star volume as the main galaxy), then a
+// spherical star cluster.
 const routeClusters = [];
 {
-  const specs = [
-    { f: 0.36, R: 15, warm: true },
-    { f: 0.70, R: 10, warm: false }
-  ];
-  for (const sp of specs) {
-    const c = approach.getPointAt(sp.f);
-    const grp = new THREE.Group();
-    grp.position.copy(c);
-    grp.add(buildStarCluster(sp.R, sp.warm));
-    scene.add(grp);
-    routeClusters.push(grp);
-  }
+  const cA = approach.getPointAt(0.36);
+  const tanA = approach.getTangentAt(0.36).normalize();
+  const RA = 24;
+  const gA = new THREE.Group();
+  gA.position.copy(cA);
+  gA.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tanA);
+  gA.rotateZ(0.8);
+  const matA = galaxyMaterial({ bright: 0.75, seed: 41, arms: 2, pitch: 3.25, tint: [1.06, 0.96, 0.82], dust: 0.85, core: 1.0, radius: RA });
+  const discA = new THREE.Mesh(new THREE.PlaneGeometry(RA * 2.56, RA * 2.56), matA);
+  discA.frustumCulled = false;
+  gA.add(discA);
+  gA.add(buildTransitStars(RA, true, 2.7, 'spiral'));
+  scene.add(gA);
+  routeClusters.push(gA);
+
+  const cB = approach.getPointAt(0.70);
+  const gB = new THREE.Group();
+  gB.position.copy(cB);
+  gB.add(buildStarCluster(10, false));
+  scene.add(gB);
+  routeClusters.push(gB);
 }
 
 // combined polyline for ribbon + particles
@@ -1390,7 +1400,7 @@ function animate(now) {
     // Spiral phase: keep the galactic core in frame while orbiting down the arm.
     tmpLook.lerp(gc, smooth(t, 4.6, 5.8) * (1 - smooth(t, 10.6, 11.4)));
     // Ribbon leaves the core -> lock onto the tree.
-    tmpLook.lerp(treeLook, smoother((t - 11.4) / 3.8));
+    tmpLook.lerp(treeLook, smoother((t - 13.4) / 4.2));
     camera.lookAt(tmpLook);
     // subtle banking while skimming the arm
     const roll = 0;
@@ -1457,7 +1467,7 @@ if (params.has('dump')) {
     const _look = _p.clone().addScaledVector(_fwd, 20);
     _look.lerp(gc, (1 - smoother((tt - 0.4) / 3.0)) * 0.9);
     _look.lerp(gc, smooth(tt, 4.6, 5.8) * (1 - smooth(tt, 10.6, 11.4)));
-    _look.lerp(treeLook, smoother((tt - 11.4) / 3.8));
+    _look.lerp(treeLook, smoother((tt - 13.4) / 4.2));
     _look.sub(_p).normalize();
     dump.looks.push([+tt.toFixed(1), +_look.x.toFixed(3), +_look.y.toFixed(3), +_look.z.toFixed(3)]);
   }

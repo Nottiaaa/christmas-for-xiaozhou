@@ -799,22 +799,32 @@ const approach = new THREE.CatmullRomCurve3([
   treeBase.clone()
 ]);
 
-// two spherical star clusters directly on the ribbon's route: the camera flies through
-// their volume (stars all around, real parallax) instead of a flat disc sprite.
+// On the ribbon's route after the main galaxy core: one full spiral galaxy to fly
+// straight through (same disc shader + star volume as the main galaxy), then a
+// spherical star cluster.
 const routeClusters = [];
 {
-  const specs = [
-    { f: 0.36, R: 15, warm: true },
-    { f: 0.70, R: 10, warm: false }
-  ];
-  for (const sp of specs) {
-    const c = approach.getPointAt(sp.f);
-    const grp = new THREE.Group();
-    grp.position.copy(c);
-    grp.add(buildStarCluster(sp.R, sp.warm));
-    scene.add(grp);
-    routeClusters.push(grp);
-  }
+  const cA = approach.getPointAt(0.36);
+  const tanA = approach.getTangentAt(0.36).normalize();
+  const RA = 24;
+  const gA = new THREE.Group();
+  gA.position.copy(cA);
+  gA.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tanA);
+  gA.rotateZ(0.8);
+  const matA = galaxyMaterial({ bright: 0.75, seed: 41, arms: 2, pitch: 3.25, tint: [1.06, 0.96, 0.82], dust: 0.85, core: 1.0, radius: RA });
+  const discA = new THREE.Mesh(new THREE.PlaneGeometry(RA * 2.56, RA * 2.56), matA);
+  discA.frustumCulled = false;
+  gA.add(discA);
+  gA.add(buildTransitStars(RA, true, 2.7, 'spiral'));
+  scene.add(gA);
+  routeClusters.push(gA);
+
+  const cB = approach.getPointAt(0.70);
+  const gB = new THREE.Group();
+  gB.position.copy(cB);
+  gB.add(buildStarCluster(10, false));
+  scene.add(gB);
+  routeClusters.push(gB);
 }
 
 // combined polyline for ribbon + particles
@@ -1356,7 +1366,7 @@ function animate(now) {
     // Spiral phase: keep the galactic core in frame while orbiting down the arm.
     tmpLook.lerp(gc, smooth(t, 4.6, 5.8) * (1 - smooth(t, 10.6, 11.4)));
     // Ribbon leaves the core -> lock onto the tree.
-    tmpLook.lerp(treeLook, smoother((t - 11.4) / 3.8));
+    tmpLook.lerp(treeLook, smoother((t - 13.4) / 4.2));
     camera.lookAt(tmpLook);
     // subtle banking while skimming the arm
     const roll = 0;
@@ -1423,7 +1433,7 @@ if (params.has('dump')) {
     const _look = _p.clone().addScaledVector(_fwd, 20);
     _look.lerp(gc, (1 - smoother((tt - 0.4) / 3.0)) * 0.9);
     _look.lerp(gc, smooth(tt, 4.6, 5.8) * (1 - smooth(tt, 10.6, 11.4)));
-    _look.lerp(treeLook, smoother((tt - 11.4) / 3.8));
+    _look.lerp(treeLook, smoother((tt - 13.4) / 4.2));
     _look.sub(_p).normalize();
     dump.looks.push([+tt.toFixed(1), +_look.x.toFixed(3), +_look.y.toFixed(3), +_look.z.toFixed(3)]);
   }
