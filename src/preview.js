@@ -1310,6 +1310,16 @@ function startGreetFx() {
       fx.style.width = W + 'px'; fx.style.height = H + 'px';
       const ctx = fx.getContext('2d');
       ctx.scale(dpr, dpr);
+      ctx.globalCompositeOperation = 'lighter';
+      // soft star sprite (radial glow) instead of blocky square pixels
+      const SPR = document.createElement('canvas'); SPR.width = SPR.height = 24;
+      const sctx = SPR.getContext('2d');
+      const sg = sctx.createRadialGradient(12, 12, 0, 12, 12, 12);
+      sg.addColorStop(0, 'rgba(255,250,236,1)');
+      sg.addColorStop(0.22, 'rgba(255,241,212,0.9)');
+      sg.addColorStop(0.5, 'rgba(255,226,170,0.22)');
+      sg.addColorStop(1, 'rgba(255,220,160,0)');
+      sctx.fillStyle = sg; sctx.fillRect(0, 0, 24, 24);
 
       // sample the glyph pixels of the (invisible) DOM handwriting
       const off = document.createElement('canvas'); off.width = W; off.height = H;
@@ -1329,7 +1339,7 @@ function startGreetFx() {
       const bx0 = Math.max(0, Math.floor(gl) - 2), bx1 = Math.min(W - 1, Math.ceil(gr) + 2);
       const by0 = Math.max(0, Math.floor(gt) - 2), by1 = Math.min(H - 1, Math.ceil(gb) + 2);
       for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++)
-        if (data[(y * W + x) * 4 + 3] > 80 && Math.random() < 0.48) pts.push([x, y]);   // thin the star count ~half
+        if (data[(y * W + x) * 4 + 3] > 80 && Math.random() < 0.62) pts.push([x, y]);   // thin the star count ~half
       let minX = W, maxX = 0;
       for (const q of pts) { if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; }
       const rnd = Math.random;
@@ -1340,7 +1350,8 @@ function startGreetFx() {
           sx: q[0] + (rnd() * 2 - 1) * 90, sy: q[1] + (rnd() * 2 - 1) * 60,
           delay: 0.12 + ((q[0] - minX) / Math.max(1, maxX - minX)) * 1.35 + rnd() * 0.12,
           dur: 0.65 + rnd() * 0.45, tw: rnd() * 6.28,
-          bx: Math.cos(a), by: Math.sin(a), bsp: 25 + rnd() * 130, big: rnd() < 0.07
+          bx: Math.cos(a), by: Math.sin(a), bsp: 25 + rnd() * 130, big: rnd() < 0.07,
+          sz: 3.2 + rnd() * 2.4, jx: rnd() - 0.5, jy: rnd() - 0.5
         };
       });
       const t0 = performance.now();
@@ -1364,14 +1375,14 @@ function startGreetFx() {
           const u = (el - p.delay) / p.dur;
           if (u <= 0) continue;
           const e = u >= 1 ? 1 : 1 - Math.pow(1 - u, 3);
-          let px = p.sx + (p.tx - p.sx) * e;
-          let py = p.sy + (p.ty - p.sy) * e;
+          let px = p.sx + (p.tx - p.sx) * e + p.jx;
+          let py = p.sy + (p.ty - p.sy) * e + p.jy;
           let a = u < 1 ? Math.min(1, u * 2.5) * (0.62 + 0.38 * Math.sin(now * 0.004 + p.tw))
-                         : 0.93 + 0.07 * Math.sin(now * 0.0028 + p.tw);
+                         : 0.62 + 0.38 * Math.sin(now * 0.0028 + p.tw);
           if (bk > 0) { px += p.bx * p.bsp * bk; py += p.by * p.bsp * bk; a = Math.min(1, a + bk * 0.25); }
-          ctx.fillStyle = 'rgba(255,245,224,' + Math.max(0, a).toFixed(3) + ')';
-          if (p.big) ctx.fillRect(px - 2.2, py - 2.2, 4.4, 4.4);
-          else ctx.fillRect(px - 1.3, py - 1.3, 2.6, 2.6);
+          const sz = p.big ? 9.5 : p.sz;
+          ctx.globalAlpha = Math.max(0, Math.min(1, a));
+          ctx.drawImage(SPR, px - sz / 2, py - sz / 2, sz, sz);
         }
         requestAnimationFrame(frame);
       };
