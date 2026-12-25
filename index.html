@@ -1337,9 +1337,13 @@ if (STILL) {
 // right, then solidify into the DOM text (greet-solid).
 let greetFxStarted = false;
 let greetBurstAt = -1;
-function startGreetFx() {
-  if (greetFxStarted) return;
+let greetFxGen = 0;
+let greetBounds = null;
+let greetClickBound = false;
+function startGreetFx(force) {
+  if (greetFxStarted && !force) return;
   greetFxStarted = true;
+  const myGen = ++greetFxGen;
   const finishDom = () => {
     document.body.classList.add('greet-solid');
     document.querySelectorAll('#greeting h1 span, #greeting p span').forEach(sp => { sp.style.transition = 'none'; sp.style.opacity = '1'; });
@@ -1406,14 +1410,18 @@ function startGreetFx() {
       });
       const t0 = performance.now();
       const total = 2.9;
-      // click inside the greeting → stardust bursts then re-forms
-      window.addEventListener('pointerdown', (e) => {
-        if (e.clientX >= gl - 30 && e.clientX <= gr + 30 && e.clientY >= gt - 20 && e.clientY <= gb + 20) {
-          greetBurstAt = performance.now();
-        }
-      });
+      // click inside the greeting → stardust bursts then re-forms (bound once; bounds refreshed on re-init)
+      greetBounds = { x0: gl - 30, x1: gr + 30, y0: gt - 20, y1: gb + 20 };
+      if (!greetClickBound) {
+        greetClickBound = true;
+        window.addEventListener('pointerdown', (e) => {
+          const b = greetBounds;
+          if (b && e.clientX >= b.x0 && e.clientX <= b.x1 && e.clientY >= b.y0 && e.clientY <= b.y1) greetBurstAt = performance.now();
+        });
+      }
       let frameNo = 0;
       const frame = (now) => {
+        if (myGen !== greetFxGen) return;   // superseded by a re-init (orientation change)
         frameNo++;
         const el = (now - t0) / 1000;
         const bt = greetBurstAt >= 0 ? (now - greetBurstAt) / 1000 : -1;
@@ -1443,8 +1451,10 @@ function startGreetFx() {
 
 // Star-dust "Tap to view": the opening prompt is drawn from starlight (same idea as the
 // greeting), twinkling until the journey starts, then fading away.
-function startTapFx() {
+let tapFxGen = 0;
+function startTapFx(force) {
   if (reduced) return;
+  const myGen = ++tapFxGen;
   const el = document.querySelector('#tapHint .th-text');
   const fx = document.getElementById('tapFx');
   if (!el || !fx) return;
@@ -1471,6 +1481,7 @@ function startTapFx() {
         if (data[(y * W + x) * 4 + 3] > 90 && Math.random() < 0.5) pts.push([x, y]);
       const P = pts.map(q => ({ x: q[0], y: q[1], tw: Math.random() * 6.28, sp: 0.0028 + Math.random() * 0.002 }));
       const frame = (now) => {
+        if (myGen !== tapFxGen) return;
         if (document.body.classList.contains('journey')) return;   // CSS fades the canvas out; keep last frame
         ctx.clearRect(0, 0, W, H);
         for (const p of P) {
@@ -1587,7 +1598,7 @@ function animate(now) {
     yaw += (targetYaw - yaw) * k;
     pitch += (targetPitch - pitch) * k;
     zoom += (targetZoom - zoom) * k;
-    const R0 = mobile() ? 19.5 : 16.6;
+    const R0 = mobile() ? (innerHeight < 500 ? 22.5 : 19.5) : 16.6;
     camera.position.set(Math.sin(yaw) * R0 / zoom, 0.35 + pitch * 10, Math.cos(yaw) * R0 / zoom);
     camera.lookAt(0, 0.55, 0);
   } else {
@@ -1637,6 +1648,16 @@ function animate(now) {
 window.addEventListener('pagehide', () => document.body.classList.add('leaving'));
 window.addEventListener('pageshow', () => document.body.classList.remove('leaving'));
 window.addEventListener('beforeunload', () => document.body.classList.add('leaving'));
+
+// On rotation / viewport change, re-lay the star-dust text (canvas coords & layout changed).
+let orientT = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(orientT);
+  orientT = setTimeout(() => {
+    if (greetFxStarted && journey >= 27.4) startGreetFx(true);
+    if (!started) startTapFx(true);
+  }, 280);
+});
 
 requestAnimationFrame(animate);
 
