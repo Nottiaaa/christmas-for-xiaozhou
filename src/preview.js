@@ -373,6 +373,41 @@ function fbmJS(x, y) {
   }
   return clamp(0.5 + 0.42 * s, 0, 1);
 }
+
+
+// star layer for the galaxies we fly through (volumetric, own colour palette)
+function buildTransitStars(R, warm, phaseShift) {
+  const d = newData();
+  const pop = mobile() ? 0.5 : 1;
+  const pal = warm
+    ? (k) => k < 0.45 ? mix([1.0, 0.78, 0.44], [1.0, 0.93, 0.74], rand())
+           : k < 0.85 ? mix([1.0, 0.88, 0.66], [1.0, 0.96, 0.88], rand())
+                     : mix([1.0, 0.60, 0.36], [1.0, 0.80, 0.55], rand())
+    : (k) => k < 0.55 ? mix([0.34, 0.60, 1.0], [0.58, 0.80, 1.0], rand())
+           : k < 0.86 ? mix([0.72, 0.83, 1.0], [0.92, 0.96, 1.0], rand())
+                     : mix([1.0, 0.82, 0.58], [1.0, 0.93, 0.8], rand());
+  const nArms = Math.round(26000 * pop);
+  for (let i = 0; i < nArms; i++) {
+    const r = 0.06 + Math.pow(rand(), 0.82) * 0.95;
+    const major = rand() < 0.66;
+    const off = major ? (rand() < 0.5 ? 0 : Math.PI) : (rand() < 0.5 ? Math.PI * 0.5 : Math.PI * 1.5);
+    const ph = 3.25 * Math.log(1 + r * 13) + phaseShift;
+    const th0 = ph + off;
+    const th = th0 + gauss() * (0.10 + 0.19 * r) + (fbmJS(r * 5.0, th0 * 0.9) - 0.5) * 0.55;
+    const rr = r * (1 + gauss() * 0.030);
+    const x = Math.cos(th) * rr * R, y = Math.sin(th) * rr * R, z = gauss() * (0.006 + 0.018 * r) * R;
+    const mag = Math.pow(rand(), 4.0);
+    push(d, x, y, z, pal(rand()), (0.10 + mag * 0.42) * (R / GAL.R), 0.12 + rand() * 0.28 + mag * 0.20);
+  }
+  const nBulge = Math.round(6000 * pop);
+  for (let i = 0; i < nBulge; i++) {
+    const sc = 0.030 + Math.pow(rand(), 1.7) * 0.115;
+    const x = gauss() * sc * R * 0.95, y = gauss() * sc * R * 0.62, z = gauss() * sc * R * 0.48;
+    const mag = Math.pow(rand(), 3.0);
+    push(d, x, y, z, pal(rand()), (0.10 + mag * 0.34) * (R / GAL.R), 0.12 + rand() * 0.26 + mag * 0.16);
+  }
+  return makeStars(d, 0, { twinkle: 0.7, cap: 26, near: 2.2 });
+}
 galaxySpin.add(buildGalaxyParticles());
 // soft volumetric gas clouds inside the disk so flying through has real depth
 {
@@ -679,8 +714,8 @@ const approach = new THREE.CatmullRomCurve3([
 const routeGalaxies = [];
 {
   const specs = [
-    { f: 0.36, w: 44, photo: 0, bright: 0.18 },
-    { f: 0.70, w: 30, photo: 4, bright: 0.18 }
+    { f: 0.36, w: 44, photo: 0, bright: 0.18, R: 17, warm: true },
+    { f: 0.70, w: 30, photo: 4, bright: 0.18, R: 11, warm: false }
   ];
   for (const sp of specs) {
     const c = approach.getPointAt(sp.f);
@@ -688,7 +723,14 @@ const routeGalaxies = [];
     const mesh = addPhotoGalaxy(scene, c.x, c.y, c.z, sp.w, 0, 0, 0, galaxyPhotos[sp.photo], sp.bright);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
     mesh.rotateZ(sp.f * 7.0);
-    routeGalaxies.push({ mat: mesh.material, bright: sp.bright });
+    // volumetric star layer on top of the photograph, in its own colour palette
+    const stars = buildTransitStars(sp.R, sp.warm, sp.f * 3.1);
+    const grp = new THREE.Group();
+    grp.position.copy(c);
+    grp.quaternion.copy(mesh.quaternion);
+    grp.add(stars);
+    scene.add(grp);
+    routeGalaxies.push({ mat: mesh.material, bright: sp.bright, starMats: [stars.material] });
   }
 }
 
@@ -877,9 +919,9 @@ function followCam(t, back, up, side) {
 // 11.4 丝带从核心射出 → 12–13.6 追丝带飞出 → 14.4+ 环绕圣诞树。
 // Keys are spaced so the Catmull-Rom tangent stays smooth (no dive / departure spikes).
 const camKeys = [
-  { t: 0,    p: new THREE.Vector3(26, 14, 82) },
-  { t: 2.4,  p: new THREE.Vector3(14, 10, 54) },
-  { t: 4.0,  p: new THREE.Vector3(2, 4, 28) },
+  { t: 0,    p: new THREE.Vector3(70, 34, 210) },
+  { t: 2.4,  p: new THREE.Vector3(40, 20, 120) },
+  { t: 4.0,  p: new THREE.Vector3(10, 6, 40) },
   { t: 5.2,  p: galW(1.02, armTh(1.02) + 0.08, 0.10 * GAL.R) },
   { t: 6.4,  p: galW(0.84, armTh(0.84) + 0.03, 0.055 * GAL.R) },
   { t: 7.6,  p: galW(0.66, armTh(0.66), 0.040 * GAL.R) },
@@ -1064,7 +1106,7 @@ function animate(now) {
   const galaxyFade = 1 - 0.80 * smooth(t, 13, 24);
   galaxyMat.uniforms.uBright.value = galaxyFade * (1 - 0.78 * inside);
   const routeVis = smooth(t, 11.4, 12.2);
-  for (const g of routeGalaxies) g.mat.uniforms.uBright.value = g.bright * galaxyFade * routeVis;
+  for (const g of routeGalaxies) { g.mat.uniforms.uBright.value = g.bright * galaxyFade * routeVis; for (const m of g.starMats) m.uniforms.uAlphaMul.value = routeVis; }
   for (const obj of galaxySpin.children) {
     if (obj.isPoints && obj.material && obj.material.uniforms && obj.material.uniforms.uAlphaMul) {
       obj.material.uniforms.uAlphaMul.value = galaxyFade * (1 - 0.78 * inside);
