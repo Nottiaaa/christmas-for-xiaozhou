@@ -44,7 +44,7 @@ try {
   document.getElementById('fallback').classList.add('show');
   throw e;
 }
-const DPR_BASE = Math.min(devicePixelRatio || 1, mobile() ? 1.5 : 1.75);
+const DPR_BASE = Math.min(devicePixelRatio || 1, mobile() ? 1.0 : 1.75);
 let DPR = DPR_BASE;
 renderer.setPixelRatio(DPR);
 renderer.setClearColor(0x03050c, 1);
@@ -198,10 +198,9 @@ void main(){
   float clump = smoothstep(0.34, 0.66, cloud);
   float dustN = fbm3(d * 22.0 + vec3(2.0, 5.0, 1.0));
   float dust = smoothstep(0.47, 0.57, dustN) * exp(-pow(lat / (0.035 + 0.04 * core), 2.0));
-  float dustFine = smoothstep(0.52, 0.60, fbm3(d * 42.0 + 11.0)) * exp(-pow(lat / 0.03, 2.0));
 
-  float mw = band * (0.12 + 1.1 * clump) * (1.0 - 0.95 * dust) * (1.0 - 0.65 * dustFine);
-  mw *= 0.50 + 1.05 * fbm3(d * 48.0 + 3.0);      // fine granulation like unresolved star clouds
+  float mw = band * (0.12 + 1.1 * clump) * (1.0 - 0.95 * dust);
+  mw *= 0.62 + 0.80 * noise3(d * 48.0 + 3.0);      // fine granulation like unresolved star clouds
 
   vec3 col = vec3(0.0026, 0.0038, 0.0085);
   col += vec3(0.055, 0.085, 0.17) * bandWide * 0.10;
@@ -213,12 +212,6 @@ void main(){
 
   float neb = smoothstep(0.56, 0.86, fbm3(d * 2.2 + 9.0));
   col += vec3(0.045, 0.09, 0.20) * neb * 0.35;
-  float neb2 = smoothstep(0.58, 0.90, fbm3(d * 2.8 + 21.0));
-  col += vec3(0.05, 0.09, 0.17) * neb2 * 0.15;
-  float neb3 = smoothstep(0.64, 0.93, fbm3(d * 2.6 + 4.0));
-  col += vec3(0.13, 0.055, 0.10) * neb3 * 0.40;
-  float neb4 = smoothstep(0.66, 0.94, fbm3(d * 2.0 + 15.0));
-  col += vec3(0.035, 0.105, 0.105) * neb4 * 0.40;
 
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -1315,6 +1308,7 @@ function startGreetFx() {
       const dpr = Math.min(devicePixelRatio || 1, 2);
       const W = innerWidth, H = innerHeight;
       fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr);
+      fx.style.width = W + 'px'; fx.style.height = H + 'px';
       const ctx = fx.getContext('2d');
       ctx.scale(dpr, dpr);
 
@@ -1333,8 +1327,10 @@ function startGreetFx() {
       });
       const data = oc.getImageData(0, 0, W, H).data;
       const pts = [];
-      for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2)
-        if (data[(y * W + x) * 4 + 3] > 100) pts.push([x, y]);
+      const bx0 = Math.max(0, Math.floor(gl) - 2), bx1 = Math.min(W - 1, Math.ceil(gr) + 2);
+      const by0 = Math.max(0, Math.floor(gt) - 2), by1 = Math.min(H - 1, Math.ceil(gb) + 2);
+      for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++)
+        if (data[(y * W + x) * 4 + 3] > 80) pts.push([x, y]);
       let minX = W, maxX = 0;
       for (const q of pts) { if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; }
       const rnd = Math.random;
@@ -1371,12 +1367,12 @@ function startGreetFx() {
           const e = u >= 1 ? 1 : 1 - Math.pow(1 - u, 3);
           let px = p.sx + (p.tx - p.sx) * e;
           let py = p.sy + (p.ty - p.sy) * e;
-          let a = u < 1 ? Math.min(1, u * 2.5) * (0.55 + 0.45 * Math.sin(now * 0.004 + p.tw))
-                         : 0.85 + 0.15 * Math.sin(now * 0.0028 + p.tw);
+          let a = u < 1 ? Math.min(1, u * 2.5) * (0.62 + 0.38 * Math.sin(now * 0.004 + p.tw))
+                         : 0.93 + 0.07 * Math.sin(now * 0.0028 + p.tw);
           if (bk > 0) { px += p.bx * p.bsp * bk; py += p.by * p.bsp * bk; a = Math.min(1, a + bk * 0.25); }
-          ctx.fillStyle = 'rgba(255,238,208,' + Math.max(0, a).toFixed(3) + ')';
-          if (p.big) ctx.fillRect(px - 1.8, py - 1.8, 3.6, 3.6);
-          else ctx.fillRect(px - 1.1, py - 1.1, 2.2, 2.2);
+          ctx.fillStyle = 'rgba(255,245,224,' + Math.max(0, a).toFixed(3) + ')';
+          if (p.big) ctx.fillRect(px - 2.2, py - 2.2, 4.4, 4.4);
+          else ctx.fillRect(px - 1.3, py - 1.3, 2.6, 2.6);
         }
         requestAnimationFrame(frame);
       };
@@ -1491,10 +1487,6 @@ function animate(now) {
     camera.lookAt(0, 0.55, 0);
   } else {
     camPosAt(t, tmpPos);
-    if (mobile()) {
-      const pull = 130 * (1 - smoother((t - 0.9) / 3.0));
-      if (pull > 0.01) tmpPos.sub(gc).normalize().multiplyScalar(pull).add(tmpPos);
-    }
     camera.position.copy(tmpPos);
     // Single smooth look target: tangent direction, eased from the galaxy to the tree.
     // (Removed the jittery per-frame stream-head tangent lerp that made the view swing.)
