@@ -217,11 +217,11 @@ float noise3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
 float fbm3(vec3 p){ float s = 0.0, a = 0.5; for(int i=0;i<4;i++){ s += a*noise3(p); p = p*2.03 + 7.1; a *= 0.5; } return s; }
 void main(){
   vec3 d = normalize(vDir);
-  vec3 n = normalize(vec3(0.42, 0.80, 0.42));
+  vec3 n = normalize(vec3(-0.029, 0.993, -0.091));
   float lat = dot(d, n);
 
   // bright galactic bulge at the centre of the opening shot
-  vec3 c0 = normalize(vec3(0.06, -0.48, 0.87));
+  vec3 c0 = normalize(vec3(-0.30, -0.096, -0.95));
   float core = pow(max(dot(d, c0), 0.0), 60.0);
   float coreWide = pow(max(dot(d, c0), 0.0), 9.0);
 
@@ -597,8 +597,8 @@ function buildStarfield() {
   }
   // bright star river hugging the Milky Way band — denser, more gorgeous star sea
   {
-    const L0 = Math.hypot(0.42, 0.80, 0.42);
-    const nx = 0.42 / L0, ny = 0.80 / L0, nz = 0.42 / L0;
+    const L0 = Math.hypot(-0.029, 0.993, -0.091);
+    const nx = -0.029 / L0, ny = 0.993 / L0, nz = -0.091 / L0;
     let b1x = ny, b1y = -nx, b1z = 0; const L1 = Math.hypot(b1x, b1y, b1z); b1x /= L1; b1y /= L1;
     const b2x = ny * b1z - nz * b1y, b2y = nz * b1x - nx * b1z, b2z = nx * b1y - ny * b1x;
     for (let i = 0, n = Math.round(60000 * pop); i < n; i++) {
@@ -1480,12 +1480,7 @@ window.addEventListener('beforeunload', () => document.body.classList.add('leavi
     if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
     forward.normalize();
     tmpLook.copy(tmpPos).addScaledVector(forward, 20);
-    // opening: look out along the Milky Way band (the star sea), then swing to the galaxy
-    if (t < 5.8) {
-      tmpSea.copy(tmpPos).sub(gc).normalize();
-      tmpSea.addScaledVector(domeBandN, -tmpSea.dot(domeBandN)).normalize().multiplyScalar(80).add(tmpPos);
-      tmpLook.lerp(tmpSea, 1 - smoother(t / 4.4));
-    }
+    tmpLook.lerp(gc, (1 - smoother((t - 0.4) / 3.0)) * 0.9);
     // Spiral phase: keep the galactic core in frame while orbiting down the arm.
     tmpLook.lerp(gc, smooth(t, 4.6, 5.8) * (1 - smooth(t, 10.6, 11.4)));
     // Ribbon leaves the core -> lock onto the tree.
@@ -1554,11 +1549,7 @@ if (params.has('dump')) {
     if (_fwd.lengthSq() < 0.001) _fwd.set(0, 0, -1);
     _fwd.normalize();
     const _look = _p.clone().addScaledVector(_fwd, 20);
-    if (tt < 5.8) {
-      const _sea = _p.clone().sub(gc).normalize();
-      _sea.addScaledVector(domeBandN, -_sea.dot(domeBandN)).normalize().multiplyScalar(80).add(_p);
-      _look.lerp(_sea, 1 - smoother(tt / 4.4));
-    }
+    _look.lerp(gc, (1 - smoother((tt - 0.4) / 3.0)) * 0.9);
     _look.lerp(gc, smooth(tt, 4.6, 5.8) * (1 - smooth(tt, 10.6, 11.4)));
     _look.lerp(treeLook, smoother((tt - 11.4) / 3.8));
     _look.sub(_p).normalize();
