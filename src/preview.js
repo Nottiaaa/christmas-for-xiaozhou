@@ -1140,10 +1140,10 @@ const camKeys = [
   { t: 14.4, p: new THREE.Vector3(-5.5, 2.2, 5.0) },
   { t: 17.5, p: new THREE.Vector3(0.5, 3.0, 11.5) },
   { t: 20.5, p: new THREE.Vector3(4.5, 2.2, 15.0) },
-  { t: 23.5, p: new THREE.Vector3(4.0, 1.8, 16.8) },
-  { t: 26.5, p: new THREE.Vector3(2.2, 1.4, 17.2) },
-  { t: 29.5, p: new THREE.Vector3(0.6, 0.8, 17.0) },
-  { t: 32.0, p: new THREE.Vector3(0, 0.35, mobile() ? 19.5 : 16.6) }
+  { t: 23.5, p: new THREE.Vector3(7.18, 1.8, 15.41) },
+  { t: 26.5, p: new THREE.Vector3(9.87, 1.4, 14.09) },
+  { t: 29.5, p: new THREE.Vector3(12.43, 0.8, 11.59) },
+  { t: 32.0, p: new THREE.Vector3(mobile() ? 16.36 : 13.92, 0.35, mobile() ? 10.62 : 9.04) }
 ];
 // precompute non-uniform Catmull-Rom tangents
 for (let i = 0; i < camKeys.length; i++) {
@@ -1172,7 +1172,7 @@ window.__camDbg = { origin: origin.toArray(), OR, OTH, keys: camKeys.map(k => [k
 /* =====================================================================
    7. Interaction / UI
    ===================================================================== */
-let yaw = 0, targetYaw = 0, pitch = 0, targetPitch = 0, zoom = 1, targetZoom = 1;
+let yaw = 0.995, targetYaw = 0.995, pitch = 0, targetPitch = 0, zoom = 1, targetZoom = 1;   // arrival orbit angle: puts the Milky Way band on the other side of the tree
 if (params.has('yaw')) yaw = targetYaw = parseFloat(params.get('yaw')) || 0;   // debug: inspect the 360° field
 let paused = reduced, started = false, drag = false, lastX = 0, lastY = 0, moved = false, pointers = new Map(), lastPinch = 0;
 let journey = 0, elapsed = 0, last = performance.now(), frames = 0;
