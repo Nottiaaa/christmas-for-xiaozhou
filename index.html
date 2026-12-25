@@ -85,7 +85,7 @@ try {
   document.getElementById('fallback').classList.add('show');
   throw e;
 }
-const DPR_BASE = Math.min(devicePixelRatio || 1, mobile() ? 1.0 : 1.75);
+const DPR_BASE = Math.min(devicePixelRatio || 1, mobile() ? 1.4 : 1.75);
 let DPR = DPR_BASE;
 renderer.setPixelRatio(DPR);
 renderer.setClearColor(0x03050c, 1);
@@ -382,7 +382,7 @@ galaxyPlane.frustumCulled = false;
 galaxySpin.add(galaxyPlane);
 
 function buildGalaxyParticles() {
-  const pop = mobile() ? 0.42 : 1;
+  const pop = mobile() ? 0.62 : 1;
   const R = GAL.R;
   const d = newData();
   // spiral arm stars — flocculent (angular + radial noise), less white, less dense
@@ -437,7 +437,7 @@ function fbmJS(x, y) {
 // star layer for the galaxies we fly through (volumetric, own colour palette)
 function buildTransitStars(R, warm, phaseShift, style = 'spiral', dens = 1) {
   const d = newData();
-  const pop = mobile() ? 0.5 : 1;
+  const pop = mobile() ? 0.68 : 1;
   const pal = warm
     ? (k) => k < 0.45 ? mix([1.0, 0.78, 0.44], [1.0, 0.93, 0.74], rand())
            : k < 0.85 ? mix([1.0, 0.88, 0.66], [1.0, 0.96, 0.88], rand())
@@ -515,7 +515,7 @@ function buildTransitStars(R, warm, phaseShift, style = 'spiral', dens = 1) {
 // spherical star cluster — the camera actually flies through its volume
 function buildStarCluster(R, warm) {
   const d = newData();
-  const pop = mobile() ? 0.5 : 1;
+  const pop = mobile() ? 0.68 : 1;
   const pal = warm === 'violet'
     ? (k) => k < 0.5 ? mix([0.72, 0.52, 1.0], [0.9, 0.72, 1.0], rand())
            : k < 0.85 ? mix([0.95, 0.78, 1.0], [1.0, 0.9, 1.0], rand())
@@ -755,8 +755,7 @@ for (const [x, y, z, R, rx, ry, rz, warm, ps, style, dens = 1] of FAR_SPECS) {
 // many tiny unresolved galaxies across the deep field
 {
   const tiny = newData();
-  const pop = mobile() ? 0.6 : 1;
-  for (let i = 0, n = Math.round(240 * pop); i < n; i++) {
+  for (let i = 0, n = 420; i < n; i++) {
     const u = rand() * 2 - 1, a = rand() * TAU, s = Math.sqrt(1 - u * u);
     const rr = 320 + rand() * 180;
     const warm = rand() < 0.55;
