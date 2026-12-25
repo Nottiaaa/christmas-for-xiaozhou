@@ -608,6 +608,54 @@ function buildStarfield() {
 }
 scene.add(buildStarfield());
 
+// Opening fly-through: near stars + streaks around the first camera move, so the
+// Milky Way band opening feels like flying straight through a star field.
+{
+  const a0 = new THREE.Vector3(70, 34, 210), a1 = new THREE.Vector3(40, 20, 120);
+  const vdir = a1.clone().sub(a0).normalize();
+  const p0 = a0.clone().addScaledVector(vdir, -70);
+  const p1 = a1.clone().addScaledVector(vdir, 70);
+  const e1 = new THREE.Vector3().crossVectors(vdir, new THREE.Vector3(0, 1, 0)).normalize();
+  const e2 = new THREE.Vector3().crossVectors(vdir, e1).normalize();
+  const rnd = Math.random;
+  const dd = newData();
+  const N = Math.round(28000 * (mobile() ? 0.5 : 1));
+  for (let i = 0; i < N; i++) {
+    const u = rnd();
+    const rad = 0.3 + 16 * Math.pow(rnd(), 1.9);
+    const ang = rnd() * TAU;
+    const off1 = Math.cos(ang) * rad, off2 = Math.sin(ang) * rad;
+    const cx = p0.x + (p1.x - p0.x) * u, cy = p0.y + (p1.y - p0.y) * u, cz = p0.z + (p1.z - p0.z) * u;
+    const mag = Math.pow(rnd(), 2.2);
+    const cc = rnd() < 0.35 ? mix([1.0, 0.86, 0.64], [1.0, 0.96, 0.86], rnd()) : mix([0.68, 0.80, 1.0], [0.95, 0.97, 1.0], rnd());
+    push(dd, cx + e1.x * off1 + e2.x * off2, cy + e1.y * off1 + e2.y * off2, cz + e1.z * off1 + e2.z * off2,
+      cc, 0.016 + 0.065 * mag, 0.22 + 0.7 * mag);
+  }
+  scene.add(makeStars(dd, 0, { twinkle: 1 }));
+
+  // speed streaks (short additive line segments along the direction of travel)
+  const lg = new THREE.BufferGeometry();
+  const lpos = [], lcol = [];
+  for (let i = 0; i < 900; i++) {
+    const u = rnd();
+    const rad = 0.6 + 22 * Math.pow(rnd(), 1.7);
+    const ang = rnd() * TAU;
+    const off1 = Math.cos(ang) * rad, off2 = Math.sin(ang) * rad;
+    const cx = p0.x + (p1.x - p0.x) * u + e1.x * off1 + e2.x * off2;
+    const cy = p0.y + (p1.y - p0.y) * u + e1.y * off1 + e2.y * off2;
+    const cz = p0.z + (p1.z - p0.z) * u + e1.z * off1 + e2.z * off2;
+    const L = 1.5 + rnd() * 9;
+    lpos.push(cx, cy, cz, cx + vdir.x * L, cy + vdir.y * L, cz + vdir.z * L);
+    const bright = 0.25 + rnd() * 0.5;
+    lcol.push(bright * 0.72, bright * 0.82, bright, bright * 0.72, bright * 0.82, bright);
+  }
+  lg.setAttribute('position', new THREE.Float32BufferAttribute(lpos, 3));
+  lg.setAttribute('color', new THREE.Float32BufferAttribute(lcol, 3));
+  scene.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false
+  })));
+}
+
 /* =====================================================================
    3b. Multi-scale deep field: REAL galaxy photographs (NASA/ESA/STScI,
    public domain — see assets/SOURCES.json) serve as the distant galaxy
