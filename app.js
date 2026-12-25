@@ -52,15 +52,6 @@ const modal=document.querySelector('#dialog'),content=document.querySelector('#d
 let timer;function toast(t){let n=document.querySelector('#notice');n.textContent=t;n.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>n.classList.remove('show'),2200);}
 function wish(){glow=1;openDialog('<h2>小周，圣诞快乐。</h2><p>宇宙那么大，今天这片银河只为你亮起。</p><p style="color:#d8c199">Merry Christmas, Xiaozhou. ✧</p><button id="return-stars">回到银河</button>');document.querySelector('#return-stars').onclick=closeDialog;}document.querySelector('#wish').onclick=wish;
 let motion=document.querySelector('#motion');function setMotion(){motion.textContent=paused?'继续旋转':'暂停旋转';motion.setAttribute('aria-pressed',String(paused));}motion.onclick=()=>{paused=!paused;setMotion()};setMotion();
-const audio=new Audio('./Cornfield%20Chase.mp3');audio.loop=true;audio.volume=.65;audio.preload='auto';
-const music=document.querySelector('#music');let autoPending=true;
-function syncMusic(){music.textContent=audio.paused?'▶':'Ⅱ';music.setAttribute('aria-label',audio.paused?'播放音乐':'暂停音乐');music.title=audio.paused?'播放音乐':'暂停音乐';music.setAttribute('aria-pressed',String(!audio.paused));}
-audio.addEventListener('play',syncMusic);audio.addEventListener('pause',syncMusic);syncMusic();
-async function startMusic(){try{await audio.play();autoPending=false;}catch(e){syncMusic();}}
-music.onclick=async()=>{autoPending=false;if(audio.paused){try{await audio.play()}catch(e){toast('音乐播放失败，请刷新重试')}}else audio.pause();syncMusic();};
-document.addEventListener('click',e=>{if(autoPending&&!music.contains(e.target))startMusic();});
-document.addEventListener('keydown',e=>{if(autoPending&&e.target!==music)startMusic();});
-startMusic();
 let last=performance.now(),elapsed=0,frames=0;
 function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;if(!paused)elapsed+=dt;uniforms.uTime.value=elapsed;glow=Math.max(0,glow-dt*.35);uniforms.uGlow.value=glow;if(!drag&&!paused)targetYaw+=dt*.085;yaw+=(targetYaw-yaw)*.07;pitch+=(targetPitch-pitch)*.08;zoom+=(targetZoom-zoom)*.08;tree.rotation.set(pitch,yaw,.015);uniforms.uOrbit.value=yaw;rig.scale.setScalar(zoom);starfield.rotation.y=yaw*.035;renderer.render(scene,camera);if(++frames===4){document.body.dataset.ready='true';document.body.dataset.particles=String(count);}}
 requestAnimationFrame(animate);canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('渲染已暂停，请刷新页面重试');});
