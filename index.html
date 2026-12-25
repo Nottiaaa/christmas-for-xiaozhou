@@ -13,16 +13,20 @@ button:hover,button:focus-visible{border-color:#eed3a0;background:#242331}button
 #greeting{position:fixed;left:0;right:0;top:4.2vh;text-align:center;pointer-events:none;z-index:3}
 #greeting h1{margin:0;font-family:'MaShanZheng',"Songti SC","Noto Serif SC",serif;font-weight:400;font-size:clamp(26px,3.4vw,48px);letter-spacing:.12em;text-indent:.12em;color:#f4e9d3;text-shadow:0 2px 26px #02030a,0 0 28px rgba(255,214,150,.30)}
 #greeting .rule{width:min(26vw,220px);height:1px;margin:1.0em auto .8em;background:linear-gradient(90deg,transparent,rgba(240,215,170,.55),transparent);transform:scaleX(0);transform-origin:center;transition:transform 1.4s ease 1.7s}
-body.greeted #greeting .rule{transform:scaleX(1)}
+body.greet-solid #greeting .rule{transform:scaleX(1)}
 #greeting p{margin:0;font-family:'Caveat',Georgia,serif;font-size:clamp(20px,2.1vw,30px);letter-spacing:.05em;color:#e6d8be}
-#greeting h1 span,#greeting p span{display:inline-block;opacity:0;transition:opacity .55s ease}
-body.greeted #greeting h1 span,body.greeted #greeting p span{opacity:1}
+#greeting h1 span,#greeting p span{display:inline-block;opacity:0;transition:opacity .7s ease}
+#greetFx{position:fixed;left:0;top:0;width:100%;height:30vh;pointer-events:none;z-index:3;opacity:0;transition:opacity .5s ease}
+body.greeted #greetFx{opacity:1}
+body.greet-solid #greetFx{opacity:0}
+body.greet-solid #greeting h1 span,body.greet-solid #greeting p span{opacity:1}
 @media(max-width:700px){button{font-size:12px;padding:10px 13px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <canvas id="scene" aria-label="可拖动旋转的三维银河圣诞树"></canvas><div class="vignette"></div>
 
 <button id="music" aria-label="播放音乐" aria-pressed="false" title="播放音乐">♪</button>
+<canvas id="greetFx" aria-hidden="true"></canvas>
 <div id="greeting"><h1>思涵！圣诞快乐！</h1><div class="rule"></div><p>Merry Christmas!</p></div>
 <div id="notice" class="notice" role="status"></div>
 <div id="fallback"><p>这里的星空需要支持 WebGL 2 的浏览器。请尝试使用最新版 Chrome 或 Safari。</p></div>
@@ -1148,22 +1152,97 @@ if (STILL) {
   if (journey >= 32) document.body.classList.add('arrived');
 }
 
-// split the greeting into per-character spans for a progressive handwriting reveal
+// split the greeting into per-character spans (layout targets for the star-dust reveal)
 {
-  const h1 = document.querySelector('#greeting h1');
-  const p = document.querySelector('#greeting p');
-  const split = (el, base, step) => {
+  const split = (el) => {
     if (!el) return;
     const text = el.textContent; el.textContent = '';
-    [...text].forEach((ch, i) => {
+    [...text].forEach((ch) => {
       const span = document.createElement('span');
       span.textContent = ch === ' ' ? '\u00a0' : ch;
-      span.style.transitionDelay = (base + i * step).toFixed(2) + 's';
       el.appendChild(span);
     });
   };
-  split(h1, 0.15, 0.16);
-  split(p, 2.05, 0.055);
+  split(document.querySelector('#greeting h1'));
+  split(document.querySelector('#greeting p'));
+}
+
+// Star-dust greeting: sample the handwriting glyphs, let particles converge from left to
+// right, then solidify into the DOM text (greet-solid).
+let greetFxStarted = false;
+function startGreetFx() {
+  if (greetFxStarted) return;
+  greetFxStarted = true;
+  const finish = () => {
+    document.body.classList.add('greet-solid');
+    document.querySelectorAll('#greeting h1 span, #greeting p span').forEach(sp => { sp.style.transition = 'none'; sp.style.opacity = '1'; });
+    const fxEl = document.getElementById('greetFx');
+    if (fxEl) { fxEl.style.transition = 'none'; fxEl.style.opacity = '0'; }
+    const ruleEl = document.querySelector('#greeting .rule');
+    if (ruleEl) { ruleEl.style.transition = 'none'; ruleEl.style.transform = 'scaleX(1)'; }
+  };
+  if (reduced) { finish(); return; }
+  document.fonts.ready.then(() => {
+    try {
+      const fx = document.getElementById('greetFx');
+      if (!fx) { finish(); return; }
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const W = innerWidth;
+      const H = Math.max(240, Math.round(innerHeight * 0.30));
+      fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr);
+      fx.style.height = H + 'px';
+      const ctx = fx.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const off = document.createElement('canvas'); off.width = W; off.height = H;
+      const oc = off.getContext('2d');
+      oc.fillStyle = '#fff'; oc.textAlign = 'center'; oc.textBaseline = 'middle';
+      document.querySelectorAll('#greeting h1 span, #greeting p span').forEach(sp => {
+        const r = sp.getBoundingClientRect();
+        if (!r.width || r.top > H || r.bottom < 0) return;
+        const cs = getComputedStyle(sp);
+        oc.font = cs.fontSize + ' ' + cs.fontFamily;
+        oc.fillText(sp.textContent, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      const data = oc.getImageData(0, 0, W, H).data;
+      const pts = [];
+      for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2)
+        if (data[(y * W + x) * 4 + 3] > 100) pts.push([x, y]);
+      let minX = W, maxX = 0;
+      for (const q of pts) { if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; }
+      const rnd = Math.random;
+      const P = pts.map(q => ({
+        tx: q[0], ty: q[1],
+        sx: q[0] + (rnd() * 2 - 1) * 90, sy: q[1] + (rnd() * 2 - 1) * 60,
+        delay: 0.12 + ((q[0] - minX) / Math.max(1, maxX - minX)) * 1.35 + rnd() * 0.12,
+        dur: 0.65 + rnd() * 0.45, tw: rnd() * 6.28
+      }));
+      const t0 = performance.now();
+      const total = 2.9;
+      let fxDone = false;
+      const finishOnce = () => { if (fxDone) return; fxDone = true; finish(); };
+      setTimeout(finishOnce, 4500);   // safety net: solidify even if rAF is throttled
+      const frame = (now) => {
+        if (fxDone) return;
+        const el = (now - t0) / 1000;
+        ctx.clearRect(0, 0, W, H);
+        for (const p of P) {
+          const u = (el - p.delay) / p.dur;
+          if (u <= 0) continue;
+          const e = 1 - Math.pow(1 - Math.min(1, u), 3);
+          const px = p.sx + (p.tx - p.sx) * e;
+          const py = p.sy + (p.ty - p.sy) * e;
+          const a = Math.min(1, u * 2.5) * (0.55 + 0.45 * Math.sin(now * 0.004 + p.tw));
+          ctx.fillStyle = 'rgba(255,238,208,' + Math.max(0, a).toFixed(3) + ')';
+          ctx.fillRect(px - 0.9, py - 0.9, 1.8, 1.8);
+        }
+        if (el < total) { requestAnimationFrame(frame); return; }
+        fx.style.opacity = '0';
+        finishOnce();
+      };
+      requestAnimationFrame(frame);
+    } catch (err) { finish(); }
+  });
 }
 
 /* =====================================================================
@@ -1297,6 +1376,7 @@ function animate(now) {
   document.body.classList.toggle('finale', t >= 29.5);
   document.body.classList.toggle('arrived', t >= 32);
   document.body.classList.toggle('greeted', t >= 27.4);
+  if (t >= 27.4) startGreetFx();
   composer.render();
   if (++frames === 4) document.body.dataset.ready = 'true';
 }

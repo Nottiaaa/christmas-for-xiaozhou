@@ -1118,22 +1118,97 @@ if (STILL) {
   if (journey >= 32) document.body.classList.add('arrived');
 }
 
-// split the greeting into per-character spans for a progressive handwriting reveal
+// split the greeting into per-character spans (layout targets for the star-dust reveal)
 {
-  const h1 = document.querySelector('#greeting h1');
-  const p = document.querySelector('#greeting p');
-  const split = (el, base, step) => {
+  const split = (el) => {
     if (!el) return;
     const text = el.textContent; el.textContent = '';
-    [...text].forEach((ch, i) => {
+    [...text].forEach((ch) => {
       const span = document.createElement('span');
       span.textContent = ch === ' ' ? '\u00a0' : ch;
-      span.style.transitionDelay = (base + i * step).toFixed(2) + 's';
       el.appendChild(span);
     });
   };
-  split(h1, 0.15, 0.16);
-  split(p, 2.05, 0.055);
+  split(document.querySelector('#greeting h1'));
+  split(document.querySelector('#greeting p'));
+}
+
+// Star-dust greeting: sample the handwriting glyphs, let particles converge from left to
+// right, then solidify into the DOM text (greet-solid).
+let greetFxStarted = false;
+function startGreetFx() {
+  if (greetFxStarted) return;
+  greetFxStarted = true;
+  const finish = () => {
+    document.body.classList.add('greet-solid');
+    document.querySelectorAll('#greeting h1 span, #greeting p span').forEach(sp => { sp.style.transition = 'none'; sp.style.opacity = '1'; });
+    const fxEl = document.getElementById('greetFx');
+    if (fxEl) { fxEl.style.transition = 'none'; fxEl.style.opacity = '0'; }
+    const ruleEl = document.querySelector('#greeting .rule');
+    if (ruleEl) { ruleEl.style.transition = 'none'; ruleEl.style.transform = 'scaleX(1)'; }
+  };
+  if (reduced) { finish(); return; }
+  document.fonts.ready.then(() => {
+    try {
+      const fx = document.getElementById('greetFx');
+      if (!fx) { finish(); return; }
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const W = innerWidth;
+      const H = Math.max(240, Math.round(innerHeight * 0.30));
+      fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr);
+      fx.style.height = H + 'px';
+      const ctx = fx.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const off = document.createElement('canvas'); off.width = W; off.height = H;
+      const oc = off.getContext('2d');
+      oc.fillStyle = '#fff'; oc.textAlign = 'center'; oc.textBaseline = 'middle';
+      document.querySelectorAll('#greeting h1 span, #greeting p span').forEach(sp => {
+        const r = sp.getBoundingClientRect();
+        if (!r.width || r.top > H || r.bottom < 0) return;
+        const cs = getComputedStyle(sp);
+        oc.font = cs.fontSize + ' ' + cs.fontFamily;
+        oc.fillText(sp.textContent, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      const data = oc.getImageData(0, 0, W, H).data;
+      const pts = [];
+      for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2)
+        if (data[(y * W + x) * 4 + 3] > 100) pts.push([x, y]);
+      let minX = W, maxX = 0;
+      for (const q of pts) { if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; }
+      const rnd = Math.random;
+      const P = pts.map(q => ({
+        tx: q[0], ty: q[1],
+        sx: q[0] + (rnd() * 2 - 1) * 90, sy: q[1] + (rnd() * 2 - 1) * 60,
+        delay: 0.12 + ((q[0] - minX) / Math.max(1, maxX - minX)) * 1.35 + rnd() * 0.12,
+        dur: 0.65 + rnd() * 0.45, tw: rnd() * 6.28
+      }));
+      const t0 = performance.now();
+      const total = 2.9;
+      let fxDone = false;
+      const finishOnce = () => { if (fxDone) return; fxDone = true; finish(); };
+      setTimeout(finishOnce, 4500);   // safety net: solidify even if rAF is throttled
+      const frame = (now) => {
+        if (fxDone) return;
+        const el = (now - t0) / 1000;
+        ctx.clearRect(0, 0, W, H);
+        for (const p of P) {
+          const u = (el - p.delay) / p.dur;
+          if (u <= 0) continue;
+          const e = 1 - Math.pow(1 - Math.min(1, u), 3);
+          const px = p.sx + (p.tx - p.sx) * e;
+          const py = p.sy + (p.ty - p.sy) * e;
+          const a = Math.min(1, u * 2.5) * (0.55 + 0.45 * Math.sin(now * 0.004 + p.tw));
+          ctx.fillStyle = 'rgba(255,238,208,' + Math.max(0, a).toFixed(3) + ')';
+          ctx.fillRect(px - 0.9, py - 0.9, 1.8, 1.8);
+        }
+        if (el < total) { requestAnimationFrame(frame); return; }
+        fx.style.opacity = '0';
+        finishOnce();
+      };
+      requestAnimationFrame(frame);
+    } catch (err) { finish(); }
+  });
 }
 
 /* =====================================================================
@@ -1267,6 +1342,7 @@ function animate(now) {
   document.body.classList.toggle('finale', t >= 29.5);
   document.body.classList.toggle('arrived', t >= 32);
   document.body.classList.toggle('greeted', t >= 27.4);
+  if (t >= 27.4) startGreetFx();
   composer.render();
   if (++frames === 4) document.body.dataset.ready = 'true';
 }
