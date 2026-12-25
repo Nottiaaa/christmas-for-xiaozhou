@@ -1,12 +1,11 @@
-# 银河里，给小周种一棵树 · V0.2
+# 银河里，给小周种一棵树
 
-实时 Three.js / GLSL 三维银河与圣诞树，支持拖动、缩放、点亮星星和暂停旋转。兔子暂不显示。
+Claude V11 开发预览：32 秒银河穿越、金色丝带与三维圣诞树。Three.js / GLSL，支持自由观察。
 
-## 运行
-使用现代 WebGL 2 浏览器。Three.js 从固定版本 CDN 加载。
+[在线预览](https://nottiaaa.github.io/christmas-for-xiaozhou/)
 
-## 音乐
-点击配乐，选择本地 Cornfield Chase 音频播放，支持循环及音量控制。公开仓库未包含 MP3。
+## 开发
 
-## 发布
-Settings > Pages > Deploy from a branch > main / root。
+修改 `src/preview.js` 或 `src/shell.html`，运行 `node src/build.mjs` 重新生成根目录 `index.html`。GitHub Pages 从 main 根目录发布。需要联网加载 Three.js CDN。
+
+当前仍需视觉验收；现有音乐授权状态未核实，公开发布前请确认授权。
