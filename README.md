@@ -1,12 +1,12 @@
-# 银河里，给小周种一棵树 · V0.1
+# 银河里，给小周种一棵树 · V0.2
 
-原创实时 3D 圣诞艺术场景。Three.js、GLSL、自定义粒子、程序化银河、原创宇航员兔子模型。拖动或方向键旋转；滚轮/双指缩放；点星星或兔子有交互彩蛋。
+实时 Three.js / GLSL 三维银河与圣诞树，支持拖动、缩放、点亮星星和暂停旋转。兔子暂不显示。
 
 ## 运行
-`python3 -m http.server 8000`，浏览器访问 http://localhost:8000 。使用现代 WebGL 2 浏览器。
+使用现代 WebGL 2 浏览器。Three.js 从固定版本 CDN 加载。
 
-## 发布至独立 GitHub 仓库
-新建 `christmas-for-xiaozhou`，上传本目录中所有文件，GitHub Settings > Pages > Deploy from a branch > main / root。无需构建，所有 Three.js 依赖已随项目提供。请不要混入 408 仓库。
+## 音乐
+点击配乐，选择本地 Cornfield Chase 音频播放，支持循环及音量控制。公开仓库未包含 MP3。
 
-## 音频
-电影原声 Cornfield Chase 仅作为音乐选择建议，未打包版权音频。配乐按钮可选择用户有权使用的本地音频（仅设备本地播放，不上传）。角色为原创兔子造型，不含既有游戏模型或音效。银河为程序化模拟，非真实天文摄影；未进行物理精确的引力透镜模拟。
+## 发布
+Settings > Pages > Deploy from a branch > main / root。
