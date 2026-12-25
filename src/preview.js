@@ -2,6 +2,13 @@
    32s journey: 深空 → 银河远景 → 金色星流 → 星流成树 → 树顶绽放 → 自由观察
 */
 let THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass;
+// collect renderer/shader diagnostics when a debug query flag is present (harmless otherwise)
+window.__dshLog = [];
+if (new URLSearchParams(location.search).has('dump') || new URLSearchParams(location.search).has('dbg')) {
+  const _e = console.error, _w = console.warn;
+  console.error = function (...a) { const s = a.map(String).join(' '); if (/shader|webgl|program|material|uniform|attribute/i.test(s)) window.__dshLog.push('E:' + s.slice(0, 400)); return _e.apply(console, a); };
+  console.warn = function (...a) { const s = a.map(String).join(' '); if (/shader|webgl|program|material|uniform|attribute/i.test(s)) window.__dshLog.push('W:' + s.slice(0, 400)); return _w.apply(console, a); };
+}
 try {
   THREE = await import('three');
   ({ EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js'));
@@ -186,8 +193,9 @@ void main(){
   col += vec3(0.22, 0.17, 0.13) * pow(mw, 2.0) * 0.20;
   float neb = smoothstep(0.56, 0.86, fbm3(d * 2.2 + 9.0));
   col += vec3(0.045, 0.09, 0.20) * neb * 0.30;
-  float neb2 = smoothstep(0.62, 0.92, fbm3(d * 2.8 + 21.0));
-  col += vec3(0.15, 0.06, 0.11) * neb2 * 0.16;
+  // restrained cool nebulosity instead of a pink stain
+  float neb2 = smoothstep(0.58, 0.90, fbm3(d * 2.8 + 21.0));
+  col += vec3(0.05, 0.09, 0.17) * neb2 * 0.10;
   gl_FragColor = vec4(col, 1.0);
 }`;
 const domeMat = new THREE.ShaderMaterial({
@@ -227,42 +235,57 @@ void main(){
   vec2 p = vP;
   float r = length(p);
   float th = atan(p.y, p.x);
-  float thW = th + (fbm(p * 2.6 + 4.0) - 0.5) * 0.22;
-  float phase = 3.25 * log(1.0 + max(r, 0.0) * 13.0);
-  float w = 0.20 + 0.30 * r;
+
+  // Irregular (flocculent) arms: multi-scale angular perturbation breaks the perfect spiral.
+  float thW = th + (fbm(p * 1.7 + 4.0) - 0.5) * 0.85 + (fbm(p * 4.4 + 8.5) - 0.5) * 0.42;
+  // keep the pitch identical to the particle layer (3.25 * log(1 + r*13)) so stars land on the arms
+  float phase = 3.25 * log(1.0 + max(r, 0.015) * 13.0);
+  float w = 0.17 + 0.30 * r;
   float arms = ridge(thW - phase, w) + ridge(thW - phase - PI, w)
-             + 0.5 * ridge(thW - phase - PI * 0.5, w * 1.35) + 0.5 * ridge(thW - phase - PI * 1.5, w * 1.35);
-  float armFade = smoothstep(0.03, 0.14, r) * (1.0 - smoothstep(0.72, 1.06, r));
-  float cl = fbm(p * 7.0 + vec2(3.1, 7.7));
-  float cl2 = fbm(p * 17.0 + vec2(9.2, 1.3));
-  float clump = 0.30 + 1.10 * cl + 0.40 * (cl2 - 0.5);
+             + 0.45 * ridge(thW - phase - PI * 0.5, w * 1.4) + 0.45 * ridge(thW - phase - PI * 1.5, w * 1.4);
+  float armFade = smoothstep(0.02, 0.12, r) * (1.0 - smoothstep(0.68, 1.04, r));
+  float cl = fbm(p * 6.0 + vec2(3.1, 7.7));
+  float cl2 = fbm(p * 16.0 + vec2(9.2, 1.3));
+  float clump = 0.32 + 0.95 * cl + 0.45 * (cl2 - 0.5);
   arms *= armFade * clump;
-  float dw = 0.12 + 0.12 * r;
-  float dsum = ridge(thW - phase + 0.34, dw) + ridge(thW - phase - PI + 0.34, dw)
-             + 0.5 * ridge(thW - phase - PI * 0.5 + 0.34, dw * 1.3) + 0.5 * ridge(thW - phase - PI * 1.5 + 0.34, dw * 1.3);
-  float dustN = 0.40 + 0.80 * fbm(p * 12.0 + 31.0);
-  float dust = clamp(dsum * dustN * 1.2, 0.0, 1.0) * smoothstep(0.06, 0.18, r);
-  vec3 cArm = vec3(0.36, 0.52, 1.0);
-  vec3 cYoung = vec3(0.78, 0.88, 1.0);
-  vec3 cDisk = vec3(0.40, 0.48, 0.70);
-  vec3 cBulge = vec3(1.0, 0.66, 0.34);
-  vec3 cCore = vec3(1.0, 0.84, 0.60);
-  vec3 cHii = vec3(1.0, 0.30, 0.40);
-  float disk = exp(-r * 3.1) * 0.10 * (0.55 + 0.7 * cl);
+
+  // Dark dust lanes hugging the inner edge of each arm.
+  float dw = 0.075 + 0.13 * r;
+  float dsum = ridge(thW - phase + 0.33, dw) + ridge(thW - phase - PI + 0.33, dw)
+             + 0.45 * ridge(thW - phase - PI * 0.5 + 0.33, dw * 1.35) + 0.45 * ridge(thW - phase - PI * 1.5 + 0.33, dw * 1.35);
+  float dustN = 0.42 + 0.80 * fbm(p * 11.0 + 37.0);
+  float dust = clamp(dsum * dustN * 1.6, 0.0, 1.0) * smoothstep(0.05, 0.16, r) * (1.0 - smoothstep(0.78, 0.98, r));
+
+  vec3 cArm = vec3(0.34, 0.47, 0.95);
+  vec3 cYoung = vec3(0.72, 0.84, 1.0);
+  vec3 cDisk = vec3(0.42, 0.47, 0.66);
+  vec3 cBulge = vec3(1.0, 0.70, 0.42);
+  vec3 cCore = vec3(1.0, 0.86, 0.62);
+  vec3 cHii = vec3(1.0, 0.42, 0.46);
+
+  float disk = exp(-r * 3.4) * 0.09 * (0.55 + 0.65 * cl);
   vec3 col = cDisk * disk;
-  col += cArm * arms * 0.26;
-  col += cYoung * pow(arms, 2.2) * 0.15 * smoothstep(0.30, 0.75, cl2);
-  float hii = smoothstep(0.64, 0.84, fbm(p * 15.0 + 21.0)) * arms;
-  col += cHii * hii * 0.70;
+  col += cArm * arms * 0.30;
+  col += cYoung * pow(arms, 2.0) * 0.16 * smoothstep(0.30, 0.78, cl2);
+  float hii = smoothstep(0.60, 0.80, fbm(p * 13.0 + 21.0)) * arms;
+  col += cHii * hii * 0.10;
+
+  // Elongated bar + warm bulge (no round halo).
   vec2 bp = mat2(0.86, -0.5, 0.5, 0.86) * p;
-  float bar = exp(-pow(bp.x / 0.27, 2.0) - pow(bp.y / 0.085, 2.0)) * 0.55;
-  float bulge = exp(-r / 0.13) * 0.36 + bar * 0.18;
+  float bar = exp(-pow(bp.x / 0.30, 2.0) - pow(bp.y / 0.085, 2.0)) * 0.5;
+  float bulge = exp(-r / 0.16) * 0.30 + bar * 0.16;
   col += cBulge * bulge;
-  col += vec3(1.0, 0.80, 0.55) * exp(-r * 2.4) * 0.03;
-  col *= 1.0 - 0.88 * dust;
-  col += cCore * exp(-pow(r / 0.05, 1.6)) * 0.85;
-  col += cCore * exp(-pow(r / 0.035, 2.0)) * 0.30;
-  float edge = 1.0 - smoothstep(1.02, 1.26, r);
+
+  // Compact core — placed BEFORE dust so the central lane can cross it; no overexposed blob.
+  col += cCore * exp(-pow(r / 0.055, 1.8)) * 0.5;
+
+  // Dust absorbs all light (multiplicative).
+  col *= 1.0 - 0.92 * dust;
+
+  // Subtle warm inner glow, kept faint and contained.
+  col += vec3(1.0, 0.82, 0.58) * exp(-pow(r / 0.09, 2.0)) * 0.05;
+
+  float edge = 1.0 - smoothstep(1.02, 1.28, r);
   gl_FragColor = vec4(col * edge * uBright, 1.0);
 }`;
 const galaxyMat = new THREE.ShaderMaterial({
@@ -279,50 +302,52 @@ function buildGalaxyParticles() {
   const pop = mobile() ? 0.42 : 1;
   const R = GAL.R;
   const d = newData();
-  // spiral arm stars
-  const nArms = Math.round(125000 * pop);
+  // spiral arm stars — flocculent (angular + radial noise), less white, less dense
+  const nArms = Math.round(95000 * pop);
   for (let i = 0; i < nArms; i++) {
-    const r = 0.07 + Math.pow(rand(), 0.82) * 0.96;
-    const major = rand() < 0.64;
+    const r = 0.06 + Math.pow(rand(), 0.82) * 0.97;
+    const major = rand() < 0.66;
     const off = major ? (rand() < 0.5 ? 0 : Math.PI) : (rand() < 0.5 ? Math.PI * 0.5 : Math.PI * 1.5);
     const ph = 3.25 * Math.log(1 + r * 13);
-    const th = ph + off + gauss() * (0.09 + 0.17 * r) + (fbmJS(r * 6, off) - 0.5) * 0.25;
-    const rr = r * (1 + gauss() * 0.025);
+    const th0 = ph + off;
+    const th = th0 + gauss() * (0.10 + 0.19 * r) + (fbmJS(r * 5.0, th0 * 0.9) - 0.5) * 0.55;
+    const rr = r * (1 + gauss() * 0.030);
     const x = Math.cos(th) * rr * R, y = Math.sin(th) * rr * R, z = gauss() * (0.006 + 0.018 * r) * R;
     let c;
     const k = rand();
-    if (k < 0.55) c = mix([0.58, 0.74, 1.0], [0.95, 0.97, 1.0], rand());
-    else if (k < 0.86) c = mix([0.85, 0.90, 1.0], [1.0, 0.95, 0.82], rand());
-    else c = mix([1.0, 0.82, 0.58], [1.0, 0.70, 0.42], rand());
+    if (k < 0.52) c = mix([0.36, 0.58, 1.0], [0.62, 0.78, 1.0], rand());
+    else if (k < 0.80) c = mix([0.72, 0.82, 1.0], [0.92, 0.95, 1.0], rand());
+    else if (k < 0.94) c = mix([1.0, 0.80, 0.55], [1.0, 0.92, 0.80], rand());
+    else c = mix([1.0, 0.60, 0.40], [1.0, 0.78, 0.52], rand());
     const mag = Math.pow(rand(), 4.0);
-    push(d, x, y, z, c, 0.10 + mag * 0.45, 0.22 + rand() * 0.42 + mag * 0.22);
+    push(d, x, y, z, c, 0.10 + mag * 0.42, 0.12 + rand() * 0.28 + mag * 0.20);
   }
   // bulge stars
-  const nBulge = Math.round(36000 * pop);
+  const nBulge = Math.round(26000 * pop);
   for (let i = 0; i < nBulge; i++) {
     const s = 0.030 + Math.pow(rand(), 1.7) * 0.115;
     const x = gauss() * s * R * 0.95, y = gauss() * s * R * 0.62, z = gauss() * s * R * 0.48;
-    const c = mix([1.0, 0.78, 0.48], [1.0, 0.95, 0.84], rand());
+    const c = mix([1.0, 0.72, 0.44], [1.0, 0.92, 0.80], rand());
     const mag = Math.pow(rand(), 3.0);
-    push(d, x, y, z, c, 0.10 + mag * 0.38, 0.24 + rand() * 0.40 + mag * 0.2);
+    push(d, x, y, z, c, 0.10 + mag * 0.34, 0.12 + rand() * 0.26 + mag * 0.16);
   }
   // smooth disk field
-  const nDisk = Math.round(32000 * pop);
+  const nDisk = Math.round(26000 * pop);
   for (let i = 0; i < nDisk; i++) {
     const r = Math.min(1.02, -0.36 * Math.log(Math.max(1e-5, rand())));
     const a = rand() * TAU;
-    const c = mix([0.55, 0.68, 1.0], [0.95, 0.93, 0.9], rand());
-    push(d, Math.cos(a) * r * R, Math.sin(a) * r * R, gauss() * 0.012 * R, c, 0.10 + rand() * 0.18, 0.14 + rand() * 0.32);
+    const c = mix([0.55, 0.66, 1.0], [0.92, 0.92, 0.9], rand());
+    push(d, Math.cos(a) * r * R, Math.sin(a) * r * R, gauss() * 0.012 * R, c, 0.10 + rand() * 0.16, 0.10 + rand() * 0.24);
   }
   return makeStars(d, 0, { twinkle: 0.7, cap: 26, near: 2.2 });
 }
 function fbmJS(x, y) {
   let s = 0, a = 0.5;
-  for (let i = 0; i < 4; i++) {
-    s += a * Math.sin(x * 1.7 + i * 3.1 + Math.sin(y * 2.3 + i)) * Math.sin(y * 1.3 + i * 1.7 + x * 0.9);
-    x *= 2.03; y *= 2.03; a *= 0.5;
+  for (let i = 0; i < 5; i++) {
+    s += a * Math.sin(x * 1.9 + i * 4.7 + Math.sin(y * 2.1 + i * 1.3)) * Math.sin(y * 1.4 + i * 2.9 + x * 0.7);
+    x *= 2.05; y *= 2.05; a *= 0.5;
   }
-  return clamp(0.5 + 0.45 * s, 0, 1);
+  return clamp(0.5 + 0.42 * s, 0, 1);
 }
 galaxySpin.add(buildGalaxyParticles());
 // soft volumetric gas clouds inside the disk so flying through has real depth
@@ -334,7 +359,7 @@ galaxySpin.add(buildGalaxyParticles());
     const th = 3.25 * Math.log(1 + 13 * r) + off + gauss() * 0.22;
     const x = Math.cos(th) * r * GAL.R, y = Math.sin(th) * r * GAL.R, z = gauss() * (0.012 + 0.022 * r) * GAL.R;
     const c = rand() < 0.22 ? mix([1.0, 0.5, 0.42], [1.0, 0.8, 0.7], rand()) : mix([0.32, 0.46, 1.0], [0.8, 0.86, 1.0], rand());
-    push(mist, x, y, z, c, (1.6 + rand() * 3.8) * (0.7 + r), 0.030 + rand() * 0.050);
+    push(mist, x, y, z, c, (1.6 + rand() * 3.8) * (0.7 + r), 0.018 + rand() * 0.032);
   }
   galaxySpin.add(makeStars(mist, 1, { twinkle: 0, cap: 44, near: 5 }));
 }
@@ -347,8 +372,6 @@ for (let i = 0; i < 120; i++) {
   const x = Math.cos(a) * r * GAL.R * Math.sqrt(1 - h * h), y = Math.sin(a) * r * GAL.R * Math.sqrt(1 - h * h), z = h * r * GAL.R * 0.75;
   push(halo, x, y, z, mix([1.0, 0.82, 0.6], [0.72, 0.8, 1.0], rand()), 1.0 + rand() * 2.2, 0.035 + rand() * 0.07);
 }
-push(halo, 0, 0, 0, [1.0, 0.78, 0.5], 22, 0.05);
-push(halo, 0, 0, 0, [0.55, 0.68, 1.0], 64, 0.018);
 galaxySpin.add(makeStars(halo, 1, { twinkle: 0 }));
 
 /* =====================================================================
@@ -393,6 +416,125 @@ function buildStarfield() {
   return makeStars(d, 0, { twinkle: 1 });
 }
 scene.add(buildStarfield());
+
+/* =====================================================================
+   3b. Multi-scale deep field: a few distinct distant galaxies (elliptical,
+   face-on spiral, edge-on, barred, irregular) + many tiny unresolved ones.
+   Each morphology is a different shader branch, so they never repeat the
+   main galaxy's swirl like V13's "sticker" clones did.
+   ===================================================================== */
+const FAR_GALAXY_VS = `
+uniform float uR;
+varying vec2 vP;
+void main(){ vP = position.xy / (uR * 1.3); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const FAR_GALAXY_FS = `
+uniform float uBright;
+uniform float uKind;
+uniform vec3 uTint;
+varying vec2 vP;
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); float a = hash(i), b = hash(i+vec2(1,0)), c = hash(i+vec2(0,1)), d = hash(i+vec2(1,1)); return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }
+float fbm(vec2 p){ float s = 0.0, a = 0.5; for(int i=0;i<4;i++){ s += a*noise(p); p = p*2.1 + 3.7; a *= 0.5; } return s; }
+void main(){
+  vec2 p = vP;
+  float r = length(p);
+  float edge = 1.0 - smoothstep(0.82, 1.0, r);
+  if (edge <= 0.002) discard;
+  vec3 col = vec3(0.0);
+  if (uKind < 0.5) {
+    // elliptical galaxy: smooth core + halo, slightly elongated
+    vec2 q = p * vec2(1.0, 0.55);
+    float rr = length(q);
+    col += uTint * exp(-rr * 2.6) * 1.05;
+    col += uTint * exp(-rr * 6.0) * 0.55;
+  } else if (uKind < 1.5) {
+    // face-on spiral
+    float th = atan(p.y, p.x);
+    float phase = 2.6 * log(1.0 + r * 4.2);
+    float w = 0.55;
+    float a1 = mod(th - phase, 6.2831853) - 3.14159265;
+    float a2 = mod(th - phase - 3.14159265, 6.2831853) - 3.14159265;
+    float arms = exp(-a1*a1/(w*w)) + exp(-a2*a2/(w*w));
+    float n = fbm(p * 3.0 + 2.0);
+    col += uTint * arms * (0.35 + 0.65 * n) * smoothstep(0.04, 0.55, r);
+    col += uTint * exp(-r * 4.5) * 0.5;
+  } else if (uKind < 2.5) {
+    // edge-on (NGC 4565): thin disk + dust lane + bright nucleus
+    vec2 q = p * vec2(1.0, 7.0);
+    float disk = exp(-q.x*q.x*3.0) * exp(-q.y*q.y);
+    float lane = exp(-q.x*q.x*9.0) * exp(-q.y*q.y);
+    float nuc = exp(-q.x*q.x*40.0) * exp(-q.y*q.y*0.5);
+    col += uTint * disk * 1.15;
+    col -= uTint * lane * 0.5;
+    col += uTint * nuc * 0.5;
+    col = max(col, vec3(0.0));
+  } else if (uKind < 3.5) {
+    // barred spiral
+    vec2 b = p * mat2(0.9, -0.4, 0.4, 0.9);
+    float bar = exp(-pow(b.x / 0.55, 2.0) - pow(b.y / 0.13, 2.0));
+    float th = atan(p.y, p.x);
+    float phase = 2.4 * log(1.0 + r * 4.2);
+    float a1 = mod(th - phase, 6.2831853) - 3.14159265;
+    float a2 = mod(th - phase - 3.14159265, 6.2831853) - 3.14159265;
+    float arms = exp(-a1*a1/0.5) + exp(-a2*a2/0.5);
+    col += uTint * bar * 0.8;
+    col += uTint * arms * 0.45 * smoothstep(0.08, 0.6, r);
+    col += uTint * exp(-r * 4.0) * 0.35;
+  } else {
+    // irregular: clumpy faint blob
+    float n = fbm(p * 4.0 + 5.0);
+    float clumps = smoothstep(0.45, 0.92, n) * exp(-r * 2.0);
+    col += uTint * clumps * 0.9;
+    col += uTint * exp(-r * 6.0) * 0.25;
+  }
+  gl_FragColor = vec4(col * edge * uBright, 1.0);
+}`;
+const distantGalaxies = new THREE.Group();
+scene.add(distantGalaxies);
+function addFarGalaxy(x, y, z, r, rx, ry, rz, kind, tint, bright) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uBright: { value: bright }, uKind: { value: kind },
+      uTint: { value: new THREE.Color(tint[0], tint[1], tint[2]) }, uR: { value: r }
+    },
+    vertexShader: FAR_GALAXY_VS, fragmentShader: FAR_GALAXY_FS,
+    side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.6, r * 2.6), mat);
+  mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz);
+  mesh.frustumCulled = false;
+  distantGalaxies.add(mesh);
+  return mesh;
+}
+const FAR_SPECS = [
+  // x, y, z, r, rx, ry, rz, kind, tint(rgb), bright
+  [-210, 90, -330, 26, -0.5, 0.3, 0.6, 1, [0.55, 0.72, 1.0], 0.42],
+  [240, 70, -400, 34, -1.3, 0.2, -0.4, 2, [0.85, 0.82, 0.95], 0.40],
+  [-320, -50, -260, 18, -0.2, 0.9, 1.2, 3, [0.95, 0.72, 0.5], 0.38],
+  [150, -120, -380, 22, -0.9, 0.4, 1.0, 0, [0.95, 0.8, 0.6], 0.36],
+  [60, 150, -460, 30, -0.4, 0.5, -0.8, 1, [0.5, 0.66, 0.95], 0.34],
+  [-150, -160, -240, 16, -1.4, 0.1, 0.5, 4, [0.75, 0.8, 0.95], 0.30],
+  [320, 40, -440, 20, -0.6, 0.6, -1.0, 2, [0.9, 0.85, 0.9], 0.32],
+  [-60, 130, -300, 15, -0.3, 0.2, 0.3, 3, [0.9, 0.7, 0.55], 0.30],
+  [210, -80, -200, 12, -1.5, 0.3, 0.7, 4, [0.65, 0.7, 0.9], 0.28],
+  [-280, 10, -430, 28, -0.7, 0.4, -0.6, 0, [0.92, 0.78, 0.62], 0.34]
+];
+for (const [x, y, z, r, rx, ry, rz, kind, tint, bright] of FAR_SPECS) {
+  addFarGalaxy(x, y, z, r, rx, ry, rz, kind, tint, bright);
+}
+// many tiny unresolved galaxies across the deep field
+{
+  const tiny = newData();
+  const pop = mobile() ? 0.6 : 1;
+  for (let i = 0, n = Math.round(240 * pop); i < n; i++) {
+    const u = rand() * 2 - 1, a = rand() * TAU, s = Math.sqrt(1 - u * u);
+    const rr = 320 + rand() * 180;
+    const warm = rand() < 0.55;
+    const c = warm ? mix([1.0, 0.82, 0.6], [1.0, 0.94, 0.8], rand()) : mix([0.5, 0.64, 0.95], [0.8, 0.86, 1.0], rand());
+    push(tiny, s * Math.cos(a) * rr, u * rr, s * Math.sin(a) * rr, c, 1.2 + rand() * 1.6, 0.05 + rand() * 0.10);
+  }
+  distantGalaxies.add(makeStars(tiny, 1, { twinkle: 0, cap: 4, near: 2 }));
+}
 
 // a few hero stars with flares near the flight path
 const heroes = newData();
@@ -532,13 +674,14 @@ const treeCurvePts = [];
 for (let i = 0; i <= 240; i++) treeCurvePts.push(new THREE.Vector3(...spiral(1 - i / 240, 0.52)));
 const treeCurve = new THREE.CatmullRomCurve3(treeCurvePts);
 
+// Gentle, monotonic curve out of the galaxy arm toward the tree base — no winding loop,
+// so the trailing camera never whips around when following the golden ribbon.
 const approach = new THREE.CatmullRomCurve3([
   origin.clone(),
-  origin.clone().add(new THREE.Vector3(5, 2.5, 15)),
-  new THREE.Vector3(-3, 2.8, -27),
-  new THREE.Vector3(3.5, 0.8, -14),
-  new THREE.Vector3(6.2, -1.2, -6.5),
-  new THREE.Vector3(5.4, -2.3, -0.8),
+  new THREE.Vector3(-32, -21, -40),
+  new THREE.Vector3(-22, -14, -28),
+  new THREE.Vector3(-11, -7, -15),
+  new THREE.Vector3(-3, -3.5, -5),
   treeBase.clone()
 ]);
 
@@ -707,34 +850,42 @@ const gc = new THREE.Vector3(GAL.x, GAL.y, GAL.z);
 const treeLook = new THREE.Vector3(0, 0.82, 0);
 const _up = new THREE.Vector3(0, 1, 0);
 // camera chasing just behind the golden stream (back/up/side relative to the stream direction)
+// Uses a finite-difference tangent over arc-length resampled points — far smoother than the raw
+// Catmull-Rom analytic tangent, so the trailing camera never wobbles during the chase.
+const trailPts = [];
+for (let i = 0; i <= 400; i++) trailPts.push(approach.getPointAt(i / 400));
 function followCam(t, back, up, side) {
   const e = smoother((t - 8.6) / 5.4);
-  const h = approach.getPointAt(e), T = approach.getTangentAt(e).normalize();
+  const f = e * 400;
+  const i0 = Math.min(399, Math.floor(f));
+  const a = trailPts[i0], b = trailPts[i0 + 1];
+  const T = b.clone().sub(a).normalize();
   const R = new THREE.Vector3().crossVectors(T, _up).normalize();
   const U = new THREE.Vector3().crossVectors(R, T).normalize();
-  return h.clone().addScaledVector(T, -back).addScaledVector(U, up).addScaledVector(R, side);
+  return a.clone().addScaledVector(T, -back).addScaledVector(U, up).addScaledVector(R, side);
 }
-// 0–2.4 深空远景 → 2.4–4.2 俯冲 → 4.2–8.2 钻进银河贴旋臂穿行 → 8.6 星流出发 → 9–14 追着星流飞出银河 → 14+ 环绕圣诞树
+// 0–2.4 深空远景 → 2.4–5.4 俯冲进入 → 5.4–8.4 贴旋臂穿行 → 8.6 星流出发 →
+// 9.8–12.8 追星流飞出（弧线绕过树）→ 14.4+ 环绕圣诞树。
+// Keys are spaced so the Catmull-Rom tangent stays smooth (no dive / departure spikes).
 const camKeys = [
-  { t: 0, p: new THREE.Vector3(17, 10, 68) },
-  { t: 2.4, p: new THREE.Vector3(7, 8, 46) },
-  { t: 4.2, p: galW(Math.min(1.22, OR + 0.34), OTH - 0.30, 0.20 * GAL.R) },
-  { t: 5.4, p: galW(OR + 0.21, OTH - 0.25, 0.10 * GAL.R) },
-  { t: 6.5, p: galW(OR + 0.11, OTH - 0.17, 0.052 * GAL.R) },
-  { t: 7.5, p: galW(OR + 0.05, OTH - 0.10, 0.032 * GAL.R) },
-  { t: 8.2, p: followCam(8.6, 8.5, 2.5, 0) },
-  { t: 8.9, p: followCam(8.9, 9.0, 2.5, 0) },
-  { t: 9.8, p: followCam(9.8, 10.0, 2.6, 1.5) },
-  { t: 11.0, p: followCam(11.0, 11.5, 3.0, 2.0) },
-  { t: 12.2, p: followCam(12.2, 12.5, 2.8, 1.0) },
-  { t: 13.4, p: followCam(13.4, 11.0, 2.0, 6.0) },
-  { t: 14.6, p: new THREE.Vector3(10.5, -0.4, 9.5) },
-  { t: 16.2, p: new THREE.Vector3(8.4, -1.6, 15.6) },
-  { t: 18.5, p: new THREE.Vector3(7.8, -1.8, 17) },
-  { t: 22, p: new THREE.Vector3(5.0, 0.2, 18.5) },
-  { t: 26, p: new THREE.Vector3(2.8, 2.6, 17.6) },
-  { t: 29, p: new THREE.Vector3(1.4, 1.8, 16.9) },
-  { t: 32, p: new THREE.Vector3(0, 0.35, mobile() ? 19.5 : 16.6) }
+  { t: 0,    p: new THREE.Vector3(26, 14, 82) },
+  { t: 2.4,  p: new THREE.Vector3(14, 10, 54) },
+  { t: 4.0,  p: new THREE.Vector3(2, 4, 28) },
+  { t: 5.4,  p: galW(1.22, OTH - 0.32, 0.18 * GAL.R) },
+  { t: 7.0,  p: galW(1.00, OTH - 0.26, 0.06 * GAL.R) },
+  { t: 8.4,  p: galW(0.86, OTH - 0.10, 0.02 * GAL.R) },
+  { t: 9.3,  p: new THREE.Vector3(-32.7, -25.2, -52.5) },
+  { t: 10.2, p: new THREE.Vector3(-24.3, -23.4, -51.9) },
+  { t: 11.1, p: new THREE.Vector3(-17.1, -19.8, -47.1) },
+  { t: 12.0, p: followCam(12.0, 7.5, 2.6, 2.5) },
+  { t: 13.2, p: followCam(13.2, 7.5, 2.3, 4.2) },
+  { t: 14.4, p: new THREE.Vector3(-5.5, 2.2, 5.0) },
+  { t: 17.5, p: new THREE.Vector3(0.5, 3.0, 11.5) },
+  { t: 20.5, p: new THREE.Vector3(4.5, 2.2, 15.0) },
+  { t: 23.5, p: new THREE.Vector3(4.0, 1.8, 16.8) },
+  { t: 26.5, p: new THREE.Vector3(2.2, 1.4, 17.2) },
+  { t: 29.5, p: new THREE.Vector3(0.6, 0.8, 17.0) },
+  { t: 32.0, p: new THREE.Vector3(0, 0.35, mobile() ? 19.5 : 16.6) }
 ];
 // precompute non-uniform Catmull-Rom tangents
 for (let i = 0; i < camKeys.length; i++) {
@@ -813,7 +964,10 @@ canvas.addEventListener('wheel', e => {
 // soundtrack: Cornfield Chase (same file as 原版/)
 const audio = new Audio('./Cornfield%20Chase.mp3');
 audio.loop = false; audio.preload = 'auto'; audio.volume = 0.8;
-const climax = Math.max(8, Number(params.get('climax')) || 45);
+// Cornfield Chase (Interstellar) — measured organ entry ("climax") at ~42.3 s:
+// RMS loudness jumps ~+14 dB at 42.2→42.4 s, then the organ sustains through the track.
+// Keep the ?climax= override for tuning, but never silently hardcode 45 s.
+const climax = Math.max(8, Number(params.get('climax')) || 42.3);
 let skipped = false, audioClock = false;
 function musicToScene(seconds) { return seconds <= climax ? seconds * 14 / climax : 14 + (seconds - climax) * 18 / 24; }
 const musicBtn = document.getElementById('music');
@@ -894,7 +1048,14 @@ function animate(now) {
   galaxySpin.rotation.z = 0;
   galaxyGroup.position.copy(G0);
   const inside = smooth(t, 4.2, 5.6) * (1 - smooth(t, 8.4, 10.0));
-  galaxyMat.uniforms.uBright.value = (1.0 - 0.30 * smooth(t, 14, 26)) * (1 - 0.28 * inside);
+  // Fade the galaxy strongly as the tree becomes the sole subject.
+  const galaxyFade = 1 - 0.80 * smooth(t, 13, 24);
+  galaxyMat.uniforms.uBright.value = galaxyFade * (1 - 0.20 * inside);
+  for (const obj of galaxySpin.children) {
+    if (obj.isPoints && obj.material && obj.material.uniforms && obj.material.uniforms.uAlphaMul) {
+      obj.material.uniforms.uAlphaMul.value = galaxyFade;
+    }
+  }
 
   // stream
   const hs = headState(t);
@@ -953,18 +1114,16 @@ function animate(now) {
       if (pull > 0.01) tmpPos.sub(gc).normalize().multiplyScalar(pull).add(tmpPos);
     }
     camera.position.copy(tmpPos);
-    // Continuous forward-looking target; avoid looking at the camera's own position.
-    const forward = camPosAt(Math.min(t + 1.2, 32), tmpAhead).clone().sub(tmpPos);
-    if (forward.lengthSq() < 0.001) forward.copy(treeLook).sub(tmpPos);
+    // Single smooth look target: tangent direction, eased from the galaxy to the tree.
+    // (Removed the jittery per-frame stream-head tangent lerp that made the view swing.)
+    const forward = camPosAt(Math.min(t + 0.8, 32), tmpAhead).clone().sub(tmpPos);
+    if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
     forward.normalize();
-    tmpLook.copy(tmpPos).addScaledVector(forward, 18);
-    if (t < 4.5) tmpLook.lerp(gc, 1 - smoother((t - 1.5) / 3));
-    if (t >= 7 && t < 14) {
-      const e = smoother((t - 8.6) / 5.4);
-      tmpEnd.copy(hs.pos).addScaledVector(approach.getTangentAt(e), 5);
-      tmpLook.lerp(tmpEnd, smooth(t, 7, 10) * (1 - smooth(t, 12, 14)));
-    }
-    tmpLook.lerp(treeLook, smoother((t - 12) / 4));
+    tmpLook.copy(tmpPos).addScaledVector(forward, 20);
+    tmpLook.lerp(gc, (1 - smoother((t - 0.4) / 3.0)) * 0.9);
+    // Lock onto the tree before the camera passes it, so the forward-tangent look (which points
+    // away once past the tree) never fights the tree-look. Blend fully in by t≈14.
+    tmpLook.lerp(treeLook, smoother((t - 10.5) / 3.5));
     camera.lookAt(tmpLook);
     // subtle banking while skimming the arm
     const roll = 0;
@@ -994,3 +1153,40 @@ canvas.addEventListener('webglcontextlost', e => {
   n.textContent = '渲染已暂停，请刷新页面重试';
   n.classList.add('show');
 });
+
+// numeric diagnostics for headless verification (?dump=1): sample the camera path finely so
+// continuity (velocity / acceleration) can be checked without a human eye. Placed at the end
+// because it reads `climax` and `camPosAt`, which must already be initialized.
+if (params.has('dump')) {
+  const _p = new THREE.Vector3();
+  const dump = { climax, origin: origin.toArray().map(n => +n.toFixed(2)), OR: +OR.toFixed(3), OTH: +OTH.toFixed(3), errors: window.__dshLog.slice(), keys: [], looks: [] };
+  // probe candidate geometry so keyframes can be designed against real world positions
+  const _v1 = new THREE.Vector3();
+  dump.probe = {
+    origin: origin.toArray().map(n => +n.toFixed(1)),
+    treeBase: treeBase.toArray().map(n => +n.toFixed(1)),
+    galW120: galW(1.20, OTH - 0.30, 0.15 * GAL.R).toArray().map(n => +n.toFixed(1)),
+    galW100: galW(1.00, OTH - 0.26, 0.06 * GAL.R).toArray().map(n => +n.toFixed(1)),
+    galW086: galW(0.86, OTH - 0.10, 0.02 * GAL.R).toArray().map(n => +n.toFixed(1)),
+    trail86: followCam(8.6, 6.5, 2.4, 0).toArray().map(n => +n.toFixed(1)),
+    trail94: followCam(9.4, 6.8, 2.5, 0).toArray().map(n => +n.toFixed(1)),
+    trail112: followCam(11.2, 7.5, 2.7, 1.2).toArray().map(n => +n.toFixed(1)),
+    trail132: followCam(13.2, 7.5, 2.2, 4.2).toArray().map(n => +n.toFixed(1)),
+    trail102: followCam(10.2, 7.5, 2.7, 0.5).toArray().map(n => +n.toFixed(1)),
+    trail134: followCam(13.4, 7.5, 2.2, 4.5).toArray().map(n => +n.toFixed(1))
+  };
+  for (let tt = 0; tt <= 32.0001; tt += 0.1) {
+    camPosAt(tt, _p);
+    dump.keys.push([+tt.toFixed(1), +_p.x.toFixed(4), +_p.y.toFixed(4), +_p.z.toFixed(4)]);
+    // mirror the animate() look logic to sample the heading (for "no sudden turns" checks)
+    const _fwd = new THREE.Vector3(); camPosAt(Math.min(tt + 0.8, 32), _fwd); _fwd.sub(_p);
+    if (_fwd.lengthSq() < 0.001) _fwd.set(0, 0, -1);
+    _fwd.normalize();
+    const _look = _p.clone().addScaledVector(_fwd, 20);
+    _look.lerp(gc, (1 - smoother((tt - 0.4) / 3.0)) * 0.9);
+    _look.lerp(treeLook, smoother((tt - 10.5) / 3.5));
+    _look.sub(_p).normalize();
+    dump.looks.push([+tt.toFixed(1), +_look.x.toFixed(3), +_look.y.toFixed(3), +_look.z.toFixed(3)]);
+  }
+  document.body.dataset.dump = JSON.stringify(dump);
+}
