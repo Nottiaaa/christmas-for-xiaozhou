@@ -33,3 +33,9 @@ Three.js / GLSL 构建。点击画面开始（音乐与动画共用同一时钟�
 - **音乐授权未核实**：`Cornfield Chase.mp3` 为 Hans Zimmer《星际穿越》原声，项目按作者决定保留使用；如公开发布请自行确认授权或替换为合法曲目。
 - 需要联网加载 Three.js CDN；无网络时显示提示。
 - 关键帧由无头 Chrome（SwiftShader 软件渲染）生成，真机 GPU 帧率未测；建议在目标设备上实测。
+
+## 真实天文影像素材
+
+- 天空背景（全天银河全景）：**ESO/S. Brunier — ESO Milky Way panorama (eso0932a)**，CC BY 4.0，via Wikimedia Commons（`assets/milkyway.jpg`，已裁缩放至 2560×1280）。
+  - https://commons.wikimedia.org/wiki/File:ESO_-_Milky_Way.jpg
+  - https://creativecommons.org/licenses/by/4.0/
