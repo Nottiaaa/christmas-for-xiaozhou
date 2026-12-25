@@ -239,7 +239,6 @@ const galaxySpin = new THREE.Group();
 galaxyGroup.add(galaxySpin);
 scene.add(galaxyGroup);
 const G0 = new THREE.Vector3(GAL.x, GAL.y, GAL.z);
-const G1 = mobile() ? new THREE.Vector3(-40, -8, -300) : new THREE.Vector3(-88, -6, -212);
 
 const GALAXY_FS = `
 uniform float uBright;
@@ -1037,9 +1036,7 @@ if (STILL) {
    ===================================================================== */
 const tmpPos = new THREE.Vector3();
 const tmpLook = new THREE.Vector3();
-const tmpHead = new THREE.Vector3();
 const tmpAhead = new THREE.Vector3();
-const tmpEnd = new THREE.Vector3();
 
 function headState(t) {
   // returns head position + u along combined path
