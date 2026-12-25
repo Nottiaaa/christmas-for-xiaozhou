@@ -19,7 +19,8 @@ body.greet-solid #greeting .rule{transform:scaleX(1)}
 #greetFx{position:fixed;left:0;top:0;width:100%;height:30vh;pointer-events:none;z-index:3;opacity:0;transition:opacity .5s ease}
 body.greeted #greetFx{opacity:1}
 body.greet-solid #greetFx{opacity:0}
-body.greet-solid body.greet-solid #greeting h1 span,body.greet-solid #greeting p span{opacity:1}
+body.greet-solid #greeting h1 span,body.greet-solid #greeting p span{opacity:1}
+body.leaving > *{visibility:hidden!important}
 @media(max-width:700px){button{font-size:12px;padding:10px 13px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>

@@ -1278,6 +1278,12 @@ function headState(t) {
 
 function animate(now) {
   requestAnimationFrame(animate);
+
+// hide the old page the instant it is unloaded, so its DOM text can never flash while the
+// WebGL canvas is already black during a reload.
+window.addEventListener('pagehide', () => document.body.classList.add('leaving'));
+window.addEventListener('pageshow', () => document.body.classList.remove('leaving'));
+window.addEventListener('beforeunload', () => document.body.classList.add('leaving'));
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   if (!paused) { elapsed += dt; if (started && !skipped) { if (audioClock) journey = Math.min(32, musicToScene(audio.currentTime)); else journey = Math.min(32, journey + dt * (journey < 14 ? 14 / climax : 18 / 24)); } }
