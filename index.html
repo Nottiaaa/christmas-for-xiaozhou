@@ -830,7 +830,10 @@ const approach = new THREE.CatmullRomCurve3([
   new THREE.Vector3(-10.4, -13.0, -66.9),
   new THREE.Vector3(-7.8, -12.7, -53.8),
   new THREE.Vector3(-5.6, -10.9, -38.0),
-  new THREE.Vector3(-3.6, -7.5, -19.5),
+  new THREE.Vector3(-5.5, -9.5, -28.8),
+  new THREE.Vector3(-6.9, -7.7, -20.1),
+  new THREE.Vector3(-7.9, -5.7, -12.0),
+  new THREE.Vector3(-6.9, -3.9, -4.7),
   treeBase.clone()
 ]);
 
@@ -1407,7 +1410,7 @@ window.addEventListener('beforeunload', () => document.body.classList.add('leavi
     // Spiral phase: keep the galactic core in frame while orbiting down the arm.
     tmpLook.lerp(gc, smooth(t, 4.6, 5.8) * (1 - smooth(t, 10.6, 11.4)));
     // Ribbon leaves the core -> lock onto the tree.
-    tmpLook.lerp(treeLook, smoother((t - 13.4) / 4.2));
+    tmpLook.lerp(treeLook, smoother((t - 11.4) / 3.8));
     camera.lookAt(tmpLook);
     // subtle banking while skimming the arm
     const roll = 0;
@@ -1474,7 +1477,7 @@ if (params.has('dump')) {
     const _look = _p.clone().addScaledVector(_fwd, 20);
     _look.lerp(gc, (1 - smoother((tt - 0.4) / 3.0)) * 0.9);
     _look.lerp(gc, smooth(tt, 4.6, 5.8) * (1 - smooth(tt, 10.6, 11.4)));
-    _look.lerp(treeLook, smoother((tt - 13.4) / 4.2));
+    _look.lerp(treeLook, smoother((tt - 11.4) / 3.8));
     _look.sub(_p).normalize();
     dump.looks.push([+tt.toFixed(1), +_look.x.toFixed(3), +_look.y.toFixed(3), +_look.z.toFixed(3)]);
   }
