@@ -508,19 +508,24 @@ function addPhotoGalaxy(parent, x, y, z, w, rx, ry, rz, tex, bright) {
   return mesh;
 }
 const FAR_SPECS = [
-  // x, y, z, width, rx, ry, rz, photo#, brightness -- placed away from the main galaxy
-  [-330, 170, -520, 85, -0.5, 0.3, 0.6, 0, 0.42],
-  [330, 150, -560, 105, -1.25, 0.2, -0.4, 1, 0.40],
-  [-430, -70, -380, 60, -0.2, 0.9, 1.2, 2, 0.42],
-  [250, -190, -500, 75, -1.42, 0.4, 1.0, 3, 0.40],
-  [70, 240, -600, 95, -0.4, 0.5, -0.8, 4, 0.36],
-  [-240, -230, -400, 55, -1.45, 0.1, 0.5, 5, 0.38],
-  [400, 60, -520, 70, -0.6, 0.6, -1.0, 6, 0.40],
-  [-110, 210, -420, 50, -1.35, 0.2, 0.3, 7, 0.38],
-  [290, -130, -330, 46, -1.5, 0.3, 0.7, 8, 0.38],
-  [-390, 20, -560, 95, -0.7, 0.4, -0.6, 9, 0.38]
+  // x, y, z, R, rx, ry, rz, warm, phaseShift
+  [-330, 170, -520, 27, -0.5, 0.3, 0.6, true, 0.7],
+  [330, 150, -560, 34, -1.25, 0.2, -0.4, false, 1.9],
+  [-430, -70, -380, 19, -0.2, 0.9, 1.2, true, 2.3],
+  [250, -190, -500, 24, -1.42, 0.4, 1.0, false, 3.1],
+  [70, 240, -600, 30, -0.4, 0.5, -0.8, true, 4.2],
+  [-240, -230, -400, 18, -1.45, 0.1, 0.5, false, 5.0],
+  [400, 60, -520, 22, -0.6, 0.6, -1.0, true, 5.8],
+  [-110, 210, -420, 16, -1.35, 0.2, 0.3, false, 6.6],
+  [290, -130, -330, 15, -1.5, 0.3, 0.7, true, 7.4],
+  [-390, 20, -560, 30, -0.7, 0.4, -0.6, false, 8.1]
 ];
-for (const [x, y, z, w, rx, ry, rz, idx, bright] of FAR_SPECS) addPhotoGalaxy(distantGalaxies, x, y, z, w, rx, ry, rz, galaxyPhotos[idx], bright);
+for (const [x, y, z, R, rx, ry, rz, warm, ps] of FAR_SPECS) {
+  const grp = new THREE.Group();
+  grp.position.set(x, y, z); grp.rotation.set(rx, ry, rz);
+  grp.add(buildTransitStars(R, warm, ps));
+  distantGalaxies.add(grp);
+}
 // many tiny unresolved galaxies across the deep field
 {
   const tiny = newData();
@@ -714,16 +719,20 @@ const approach = new THREE.CatmullRomCurve3([
 const routeGalaxies = [];
 {
   const specs = [
-    { f: 0.36, w: 44, photo: 0, bright: 0.18, R: 17, warm: true },
-    { f: 0.70, w: 30, photo: 4, bright: 0.18, R: 11, warm: false }
+    { f: 0.36, R: 17, warm: true, seed: 21, arms: 2, pitch: 3.0, tint: [1.10, 0.96, 0.80], bright: 0.80 },
+    { f: 0.70, R: 11, warm: false, seed: 33, arms: 4, pitch: 3.4, tint: [0.90, 0.96, 1.10], bright: 0.80 }
   ];
   for (const sp of specs) {
     const c = approach.getPointAt(sp.f);
     const tan = approach.getTangentAt(sp.f).normalize();
-    const mesh = addPhotoGalaxy(scene, c.x, c.y, c.z, sp.w, 0, 0, 0, galaxyPhotos[sp.photo], sp.bright);
+    const mat = galaxyMaterial({ bright: sp.bright, seed: sp.seed, arms: sp.arms, pitch: sp.pitch, tint: sp.tint, dust: 0.85, core: 1.0, radius: sp.R });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sp.R * 2.56, sp.R * 2.56), mat);
+    mesh.position.copy(c);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
     mesh.rotateZ(sp.f * 7.0);
-    // volumetric star layer on top of the photograph, in its own colour palette
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    // volumetric star layer (own colour palette), same orientation as the disc
     const stars = buildTransitStars(sp.R, sp.warm, sp.f * 3.1);
     const grp = new THREE.Group();
     grp.position.copy(c);
