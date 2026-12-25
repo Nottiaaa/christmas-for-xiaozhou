@@ -22,7 +22,7 @@ try {
 }
 
 const canvas = document.getElementById('scene');
-const mobile = () => innerWidth < 700;
+const mobile = () => innerWidth < 700 || innerHeight < 500;   // true in phone landscape too
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params = new URLSearchParams(location.search);
 const STILL = params.has('t');
@@ -502,7 +502,7 @@ function buildStarCluster(R, warm) {
     const mag = Math.pow(rand(), 3.0);
     push(d, x, y, z, pal(rand()), (0.10 + mag * 0.34) * sizeK, 0.12 + rand() * 0.26 + mag * 0.18);
   }
-  return makeStars(d, 0, { twinkle: 0.7, cap: 26, near: 2.2 });
+  return makeStars(d, 0, { twinkle: 0.7, cap: 8, near: 10 });   // cap+dim very close stars: same count, far less fill-rate overdraw during fly-through
 }
 galaxySpin.add(buildGalaxyParticles());
 // soft volumetric gas clouds inside the disk so flying through has real depth
@@ -1410,10 +1410,10 @@ function animate(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   fpsAcc += dt; fpsN++;
-  if (fpsN >= 45) {
+  if (fpsN >= 24) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
-    if (avg > 1 / 30 && DPR > DPR_BASE * 0.55) { DPR = Math.max(DPR_BASE * 0.55, DPR * 0.82); applyDPR(); }
-    else if (avg < 1 / 55 && DPR < DPR_BASE) { DPR = Math.min(DPR_BASE, DPR * 1.12); applyDPR(); }
+    if (avg > 1 / 30 && DPR > DPR_BASE * 0.55) { DPR = Math.max(DPR_BASE * 0.55, DPR * (avg > 1 / 20 ? 0.72 : 0.82)); applyDPR(); }
+    else if (avg < 1 / 45 && DPR < DPR_BASE) { DPR = Math.min(DPR_BASE, DPR * 1.12); applyDPR(); }
   }
   if (!paused) { elapsed += dt; if (started && !skipped) { if (audioClock) journey = Math.min(32, musicToScene(audio.currentTime)); else journey = Math.min(32, journey + dt * (journey < 14 ? 14 / climax : 18 / 24)); } }
   uniforms.uTime.value = elapsed;

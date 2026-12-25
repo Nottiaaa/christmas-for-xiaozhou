@@ -23,11 +23,12 @@ body.greeted #greetFx{opacity:1}
 body.greet-solid #greetFx{opacity:0}
 body.greet-solid #greeting h1 span,body.greet-solid #greeting p span{opacity:1}
 body.leaving > *{visibility:hidden!important}
-@media(max-width:700px){button{font-size:12px;padding:10px 13px}
+@media(max-width:700px),(max-height:500px){button{font-size:12px;padding:10px 13px}
   #greeting{bottom:calc(6vh + env(safe-area-inset-bottom,0px))}
   #greeting h1{font-size:36px}
   #greeting p{font-size:24px}
   #greeting .rule{margin:.55em auto .45em}}
+@media(max-height:500px){#greeting{bottom:calc(2.2vh + env(safe-area-inset-bottom,0px))}#greeting h1{font-size:28px}#greeting p{font-size:18px}#greeting .rule{margin:.3em auto .28em}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <canvas id="scene" aria-label="可拖动旋转的三维银河圣诞树"></canvas><div class="vignette"></div>
