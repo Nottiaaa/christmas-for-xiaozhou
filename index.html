@@ -79,7 +79,8 @@ try {
   document.getElementById('fallback').classList.add('show');
   throw e;
 }
-const DPR = Math.min(devicePixelRatio || 1, mobile() ? 1.5 : 1.75);
+const DPR_BASE = Math.min(devicePixelRatio || 1, mobile() ? 1.5 : 1.75);
+let DPR = DPR_BASE;
 renderer.setPixelRatio(DPR);
 renderer.setClearColor(0x03050c, 1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1224,6 +1225,17 @@ function size() {
 window.addEventListener('resize', size);
 size();
 
+// Adaptive internal resolution: if frames start taking too long, drop the render scale a
+// notch (and restore it when things are smooth again) so the journey never stutters.
+let fpsAcc = 0, fpsN = 0;
+function applyDPR() {
+  renderer.setPixelRatio(DPR);
+  composer.setPixelRatio(DPR);
+  composer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight);
+  uniforms.uFocal.value = (innerHeight * DPR * 0.5) / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+}
+
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -1441,14 +1453,14 @@ function headState(t) {
 
 function animate(now) {
   requestAnimationFrame(animate);
-
-// hide the old page the instant it is unloaded, so its DOM text can never flash while the
-// WebGL canvas is already black during a reload.
-window.addEventListener('pagehide', () => document.body.classList.add('leaving'));
-window.addEventListener('pageshow', () => document.body.classList.remove('leaving'));
-window.addEventListener('beforeunload', () => document.body.classList.add('leaving'));
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
+  fpsAcc += dt; fpsN++;
+  if (fpsN >= 45) {
+    const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
+    if (avg > 1 / 30 && DPR > DPR_BASE * 0.55) { DPR = Math.max(DPR_BASE * 0.55, DPR * 0.82); applyDPR(); }
+    else if (avg < 1 / 55 && DPR < DPR_BASE) { DPR = Math.min(DPR_BASE, DPR * 1.12); applyDPR(); }
+  }
   if (!paused) { elapsed += dt; if (started && !skipped) { if (audioClock) journey = Math.min(32, musicToScene(audio.currentTime)); else journey = Math.min(32, journey + dt * (journey < 14 ? 14 / climax : 18 / 24)); } }
   uniforms.uTime.value = elapsed;
   
@@ -1564,6 +1576,13 @@ window.addEventListener('beforeunload', () => document.body.classList.add('leavi
   composer.render();
   if (++frames === 4) document.body.dataset.ready = 'true';
 }
+// hide the old page the instant it is unloaded, so its DOM text can never flash while the
+// WebGL canvas is already black during a reload. (top-level: registered ONCE — earlier a
+// misplaced insert put these inside animate(), leaking 3 listeners every frame → stutter)
+window.addEventListener('pagehide', () => document.body.classList.add('leaving'));
+window.addEventListener('pageshow', () => document.body.classList.remove('leaving'));
+window.addEventListener('beforeunload', () => document.body.classList.add('leaving'));
+
 requestAnimationFrame(animate);
 
 canvas.addEventListener('webglcontextlost', e => {
