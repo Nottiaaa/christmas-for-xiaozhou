@@ -219,13 +219,16 @@ void main(){
   vec3 d = normalize(vDir);
   vec3 n = normalize(vec3(0.42, 0.80, 0.42));
   float lat = dot(d, n);
-  float band = exp(-pow(lat / 0.21, 2.0));
-  float cloud = fbm3(d * 3.2 + 1.7);
-  float rift = smoothstep(0.44, 0.62, fbm3(d * 5.0 + vec3(2.0, 5.0, 1.0)));
-  float mw = band * (0.30 + 0.95 * cloud) * (1.0 - 0.78 * rift * exp(-pow(lat / 0.085, 2.0)));
-  vec3 col = vec3(0.0035, 0.0055, 0.013);
-  col += vec3(0.085, 0.12, 0.24) * mw * 0.44;
-  col += vec3(0.22, 0.17, 0.13) * pow(mw, 2.0) * 0.30;
+  float band = exp(-pow(lat / 0.18, 2.0));
+  float bandWide = exp(-pow(lat / 0.34, 2.0));
+  float cloud = fbm3(d * 4.3 + 1.7);
+  float clump = smoothstep(0.32, 0.74, cloud);
+  float rift = smoothstep(0.46, 0.60, fbm3(d * 6.8 + vec3(2.0, 5.0, 1.0)));
+  float mw = band * (0.16 + 1.30 * clump) * (1.0 - 0.90 * rift * exp(-pow(lat / 0.075, 2.0)));
+  vec3 col = vec3(0.0033, 0.0052, 0.012);
+  col += vec3(0.07, 0.11, 0.24) * bandWide * 0.10;
+  col += vec3(0.085, 0.125, 0.25) * mw * 0.52;
+  col += vec3(0.24, 0.18, 0.13) * pow(mw, 2.0) * 0.36;
   float neb = smoothstep(0.56, 0.86, fbm3(d * 2.2 + 9.0));
   col += vec3(0.045, 0.09, 0.20) * neb * 0.42;
   // restrained cool nebulosity instead of a pink stain
@@ -574,7 +577,7 @@ function buildStarfield() {
     const u = rand() * 2 - 1, a = rand() * TAU, s = Math.sqrt(1 - u * u);
     const r = 300 + rand() * 130;
     const mag = Math.pow(rand(), 2.7);
-    push(d, s * Math.cos(a) * r, u * r, s * Math.sin(a) * r, pickColor(), (0.24 + 1.7 * mag) * r / 340, 0.16 + 0.84 * mag);
+    push(d, s * Math.cos(a) * r, u * r, s * Math.sin(a) * r, pickColor(), (0.15 + 0.85 * mag) * r / 340, 0.16 + 0.84 * mag);
   }
   // bright star river hugging the Milky Way band — denser, more gorgeous star sea
   {
@@ -591,15 +594,15 @@ function buildStarfield() {
       const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
       const r = 300 + rand() * 125;
       const mag = Math.pow(rand(), 2.5);
-      push(d, dx * r, dy * r, dz * r, pickColor(), (0.22 + 1.55 * mag) * r / 340, 0.16 + 0.82 * mag);
+      push(d, dx * r, dy * r, dz * r, pickColor(), (0.14 + 0.8 * mag) * r / 340, 0.16 + 0.82 * mag);
     }
   }
   // mid shell
-  for (let i = 0, n = Math.round(26000 * pop); i < n; i++) {
+  for (let i = 0, n = Math.round(14000 * pop); i < n; i++) {
     const u = rand() * 2 - 1, a = rand() * TAU, s = Math.sqrt(1 - u * u);
     const r = 80 + rand() * 170;
     const mag = Math.pow(rand(), 3.4);
-    push(d, s * Math.cos(a) * r, u * r, s * Math.sin(a) * r, pickColor(), (0.13 + 0.62 * mag) * r / 160, 0.18 + 0.72 * mag);
+    push(d, s * Math.cos(a) * r, u * r, s * Math.sin(a) * r, pickColor(), (0.045 + 0.16 * mag) * r / 160, 0.18 + 0.66 * mag);
   }
   // near stars for parallax along the flight corridor
   for (let i = 0, n = Math.round(2400 * pop); i < n; i++) {
@@ -615,7 +618,7 @@ function buildStarfield() {
     const r = 300 + rand() * 120;
     const bright = rand() < 0.35;
     push(hd, s * Math.cos(a) * r, u * r, s * Math.sin(a) * r,
-      bright ? [1.0, 0.86, 0.68] : pickColor(), 1.0 + rand() * 2.4, 0.55 + rand() * 0.45);
+      bright ? [1.0, 0.86, 0.68] : pickColor(), 0.5 + rand() * 1.1, 0.45 + rand() * 0.4);
   }
   const grp = new THREE.Group();
   grp.add(makeStars(d, 0, { twinkle: 1 }));
