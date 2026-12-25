@@ -1329,7 +1329,7 @@ function startGreetFx() {
       const bx0 = Math.max(0, Math.floor(gl) - 2), bx1 = Math.min(W - 1, Math.ceil(gr) + 2);
       const by0 = Math.max(0, Math.floor(gt) - 2), by1 = Math.min(H - 1, Math.ceil(gb) + 2);
       for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++)
-        if (data[(y * W + x) * 4 + 3] > 80) pts.push([x, y]);
+        if (data[(y * W + x) * 4 + 3] > 80 && Math.random() < 0.48) pts.push([x, y]);   // thin the star count ~half
       let minX = W, maxX = 0;
       for (const q of pts) { if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; }
       const rnd = Math.random;
