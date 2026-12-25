@@ -27,12 +27,14 @@ body.arrived #orbit-hint{opacity:.66}
 #fallback{display:none;position:fixed;inset:0;place-items:center;text-align:center;padding:30px;z-index:5}#fallback.show{display:grid}#fallback p{max-width:300px;color:#d4c6b4;line-height:1.8}
 @media(max-width:700px){.top{top:max(25px,env(safe-area-inset-top));left:20px;right:20px}.signature,.date{font-size:9px}.copy{bottom:11vh}.copy h1{font-size:21px;letter-spacing:.12em}button{font-size:12px;padding:10px 13px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.top,.copy,#orbit-hint{display:none!important}
+body.journey #preview-tools{display:none}
 </style></head><body>
 <canvas id="scene" aria-label="可拖动旋转的三维银河圣诞树"></canvas><div class="vignette"></div>
 <header class="top"><div class="signature"><span class="mark"></span>FOR XIAOZHOU</div><div class="date">25 DEC · 2026</div></header>
 <div class="copy"><h1>圣诞快乐，小周。</h1><div class="line"></div><p></p></div>
 <nav id="preview-tools" aria-label="预览控制">
-  <button id="start">进入星系</button>
+  <button id="start">开始旅程</button>
   <button id="jump">直接看圣诞树</button>
 </nav>
 <button id="music" aria-label="播放音乐" aria-pressed="false" title="播放音乐">♪</button>

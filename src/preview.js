@@ -722,9 +722,8 @@ const camKeys = [
   { t: 5.4, p: galW(OR + 0.21, OTH - 0.25, 0.10 * GAL.R) },
   { t: 6.5, p: galW(OR + 0.11, OTH - 0.17, 0.052 * GAL.R) },
   { t: 7.5, p: galW(OR + 0.05, OTH - 0.10, 0.032 * GAL.R) },
-  { t: 8.2, p: galW(OR + 0.02, OTH - 0.045, 0.024 * GAL.R) },
-  { t: 8.5, p: followCam(8.5, 3.0, 1.4, 0) },
-  { t: 8.9, p: followCam(8.9, 7.5, 2.0, 0) },
+  { t: 8.2, p: followCam(8.6, 8.5, 2.5, 0) },
+  { t: 8.9, p: followCam(8.9, 9.0, 2.5, 0) },
   { t: 9.8, p: followCam(9.8, 10.0, 2.6, 1.5) },
   { t: 11.0, p: followCam(11.0, 11.5, 3.0, 2.0) },
   { t: 12.2, p: followCam(12.2, 12.5, 2.8, 1.0) },
@@ -813,7 +812,10 @@ canvas.addEventListener('wheel', e => {
 
 // soundtrack: Cornfield Chase (same file as 原版/)
 const audio = new Audio('./Cornfield%20Chase.mp3');
-audio.loop = true; audio.preload = 'auto'; audio.volume = 0;
+audio.loop = false; audio.preload = 'auto'; audio.volume = 0.8;
+const climax = Math.max(8, Number(params.get('climax')) || 45);
+let skipped = false, audioClock = false;
+function musicToScene(seconds) { return seconds <= climax ? seconds * 14 / climax : 14 + (seconds - climax) * 18 / 24; }
 const musicBtn = document.getElementById('music');
 let musicFade = 0;
 function syncMusic() {
@@ -827,12 +829,12 @@ function syncMusic() {
 function startMusic() {
   if (STILL) return;
   if (!audio.paused) return;
-  audio.play().then(syncMusic).catch(() => syncMusic());
+  audio.play().then(() => { audioClock = true; syncMusic(); }).catch(() => { audioClock = false; syncMusic(); });
 }
 audio.addEventListener('play', syncMusic);
 audio.addEventListener('pause', syncMusic);
 audio.addEventListener('error', () => { musicBtn.classList.add('failed'); });
-musicBtn.addEventListener('click', e => { e.stopPropagation(); if (audio.paused) startMusic(); else audio.pause(); });
+musicBtn.addEventListener('click', e => { e.stopPropagation(); if (!started) begin(); else if (audio.paused) startMusic(); else audio.pause(); });
 syncMusic();
 
 function begin() {
@@ -844,7 +846,7 @@ function begin() {
 document.getElementById('start').onclick = begin;
 document.getElementById('jump').onclick = () => {
   begin();
-  journey = 32; elapsed = 32;
+  skipped = true; journey = 32; elapsed = 32;
   document.body.classList.add('skipped');
 };
 canvas.addEventListener('pointerup', begin, { once: true });
@@ -872,7 +874,7 @@ const tmpEnd = new THREE.Vector3();
 
 function headState(t) {
   // returns head position + u along combined path
-  if (t < 8.6) return { u: 0, pos: origin.clone(), vis: 0 };
+  if (t < 8.6) return { u: 0, pos: origin.clone(), vis: smooth(t, 3.5, 6.5) };
   if (t < 14) {
     const e = smoother((t - 8.6) / 5.4);
     return { u: uBase * e, pos: approach.getPointAt(e), vis: smooth(t, 8.6, 9.3) };
@@ -888,14 +890,14 @@ function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  if (!paused) { elapsed += dt; if (started) journey += dt; }
+  if (!paused) { elapsed += dt; if (started && !skipped) { if (audioClock) journey = Math.min(32, musicToScene(audio.currentTime)); else journey = Math.min(32, journey + dt * (journey < 14 ? 14 / climax : 18 / 24)); } }
   uniforms.uTime.value = elapsed;
-  if (!audio.paused) { musicFade = Math.min(1, musicFade + dt / 1.5); audio.volume = 0.8 * musicFade; }
+  
   const t = reduced ? 32 : journey;
 
   // galaxy slow spin + slight dim during finale
-  galaxySpin.rotation.z = elapsed * 0.004;
-  galaxyGroup.position.lerpVectors(G0, G1, smoother((t - 9) / (mobile() ? 7 : 9)));
+  galaxySpin.rotation.z = 0;
+  galaxyGroup.position.copy(G0);
   const inside = smooth(t, 4.2, 5.6) * (1 - smooth(t, 8.4, 10.0));
   galaxyMat.uniforms.uBright.value = (1.0 - 0.30 * smooth(t, 14, 26)) * (1 - 0.28 * inside);
 
@@ -956,37 +958,28 @@ function animate(now) {
       if (pull > 0.01) tmpPos.sub(gc).normalize().multiplyScalar(pull).add(tmpPos);
     }
     camera.position.copy(tmpPos);
-    // look target
-    if (t < 2.4) tmpLook.copy(gc);
-    else if (t < 4.6) tmpLook.copy(gc).lerp(origin, smoother((t - 2.4) / 1.9));
-    else if (t < 8.35) {
-      camPosAt(Math.min(t + 0.5, 8.2), tmpAhead);
-      tmpAhead.lerp(origin, 0.30);
-      tmpLook.copy(origin).lerp(tmpAhead, smooth(t, 4.6, 5.4));
-    } else if (t < 12.6) {
+    // Continuous forward-looking target; avoid looking at the camera's own position.
+    const forward = camPosAt(Math.min(t + 1.2, 32), tmpAhead).clone().sub(tmpPos);
+    if (forward.lengthSq() < 0.001) forward.copy(treeLook).sub(tmpPos);
+    forward.normalize();
+    tmpLook.copy(tmpPos).addScaledVector(forward, 18);
+    if (t < 4.5) tmpLook.lerp(gc, 1 - smoother((t - 1.5) / 3));
+    if (t >= 7 && t < 14) {
       const e = smoother((t - 8.6) / 5.4);
-      tmpAhead.copy(hs.pos).addScaledVector(approach.getTangentAt(e), 3.2);
-      tmpLook.copy(origin).lerp(tmpAhead, smooth(t, 8.85, 9.6));
-    } else if (t < 14) {
-      const e = smoother((t - 8.6) / 5.4);
-      tmpAhead.copy(hs.pos).addScaledVector(approach.getTangentAt(e), 3.2);
-      tmpEnd.copy(treeLook).lerp(hs.pos, 0.25);
-      tmpLook.copy(tmpAhead).lerp(tmpEnd, smoother((t - 12.6) / 1.4));
-    } else {
-      const k = 0.25 + 0.45 * smoother((t - 14) / 12);
-      tmpLook.copy(treeLook).lerp(hs.pos, k);
-      if (t >= 26) tmpLook.lerp(treeLook, smoother((t - 26) / 3));
+      tmpEnd.copy(hs.pos).addScaledVector(approach.getTangentAt(e), 5);
+      tmpLook.lerp(tmpEnd, smooth(t, 7, 10) * (1 - smooth(t, 12, 14)));
     }
+    tmpLook.lerp(treeLook, smoother((t - 12) / 4));
     camera.lookAt(tmpLook);
     // subtle banking while skimming the arm
-    const roll = Math.sin((t - 3.4) * 1.1) * 0.11 * smooth(t, 3.4, 4.6) * (1 - smooth(t, 7.2, 8.5));
+    const roll = 0;
     if (Math.abs(roll) > 0.0005) camera.rotateZ(roll);
   }
   // speed-feel FOV: widen while diving inside and while chasing the stream out
   {
     const dive = smooth(t, 2.8, 4.6) * (1 - smooth(t, 6.6, 8.4));
     const chase = smooth(t, 9.2, 10.2) * (1 - smooth(t, 11.8, 13.2));
-    const fov = (mobile() ? 50 : 40) + 14 * dive + 7 * chase;
+    const fov = (mobile() ? 50 : 40) + 3 * dive + 3 * chase;
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov; camera.updateProjectionMatrix();
       uniforms.uFocal.value = (innerHeight * DPR * 0.5) / Math.tan(THREE.MathUtils.degToRad(fov * 0.5));
