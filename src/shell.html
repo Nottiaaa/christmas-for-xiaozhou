@@ -1,4 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#03050c"><title>银河里，给小周种一棵树</title><style>
+@font-face{font-family:'MaShanZheng';src:url('./assets/fonts/mashanzheng.woff2') format('woff2');font-display:swap}
+@font-face{font-family:'Caveat';src:url('./assets/fonts/caveat.woff2') format('woff2');font-display:swap}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#03050c;color:#f5eee0;font-family:Georgia,"Noto Serif CJK SC","Noto Serif SC","Songti SC",serif}
 #scene{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}#scene:active{cursor:grabbing}
 .vignette{pointer-events:none;position:fixed;inset:0;background:linear-gradient(0deg,rgba(1,3,8,.46),transparent 26%,transparent 93%,rgba(1,3,8,.12))}
@@ -8,11 +10,13 @@ button:hover,button:focus-visible{border-color:#eed3a0;background:#242331}button
 .notice{position:fixed;left:50%;bottom:90px;transform:translate(-50%,10px);padding:10px 18px;border-radius:30px;background:#111827c9;color:#fff5dc;font:13px Arial;opacity:0;pointer-events:none;transition:.35s;white-space:nowrap}
 .notice.show{opacity:1;transform:translate(-50%,0)}
 #fallback{display:none;position:fixed;inset:0;place-items:center;text-align:center;padding:30px;z-index:5}#fallback.show{display:grid}#fallback p{max-width:300px;color:#d4c6b4;line-height:1.8}
-#greeting{position:fixed;left:0;right:0;top:4.2vh;text-align:center;pointer-events:none;opacity:0;transform:translateY(12px);transition:opacity 3s ease,transform 3s ease;z-index:3}
-body.greeted #greeting{opacity:1;transform:none}
-#greeting h1{margin:0;font-family:"Songti SC","Noto Serif SC",Georgia,serif;font-weight:300;font-size:clamp(20px,2.5vw,34px);letter-spacing:.26em;text-indent:.26em;color:#f4e9d3;text-shadow:0 2px 26px #02030a,0 0 28px rgba(255,214,150,.30)}
-#greeting .rule{width:min(26vw,220px);height:1px;margin:1.0em auto .8em;background:linear-gradient(90deg,transparent,rgba(240,215,170,.55),transparent)}
-#greeting p{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:clamp(11px,1.05vw,15px);letter-spacing:.46em;text-indent:.46em;color:#dfd2b8;opacity:.9}
+#greeting{position:fixed;left:0;right:0;top:4.2vh;text-align:center;pointer-events:none;z-index:3}
+#greeting h1{margin:0;font-family:'MaShanZheng',"Songti SC","Noto Serif SC",serif;font-weight:400;font-size:clamp(26px,3.4vw,48px);letter-spacing:.12em;text-indent:.12em;color:#f4e9d3;text-shadow:0 2px 26px #02030a,0 0 28px rgba(255,214,150,.30)}
+#greeting .rule{width:min(26vw,220px);height:1px;margin:1.0em auto .8em;background:linear-gradient(90deg,transparent,rgba(240,215,170,.55),transparent);transform:scaleX(0);transform-origin:center;transition:transform 1.4s ease 1.7s}
+body.greeted #greeting .rule{transform:scaleX(1)}
+#greeting p{margin:0;font-family:'Caveat',Georgia,serif;font-size:clamp(20px,2.1vw,30px);letter-spacing:.05em;color:#e6d8be}
+#greeting h1 span,#greeting p span{display:inline-block;opacity:0;transition:opacity .55s ease}
+body.greeted #greeting h1 span,body.greeted #greeting p span{opacity:1}
 @media(max-width:700px){button{font-size:12px;padding:10px 13px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>

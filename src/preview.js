@@ -198,14 +198,13 @@ void main(){
   col += vec3(0.05, 0.09, 0.17) * neb2 * 0.10;
   gl_FragColor = vec4(col, 1.0);
 }`;
-// Real all-sky photograph as the deep-space backdrop: ESO Milky Way panorama
-// (ESO/S. Brunier, CC BY 4.0 — see README). Replaces the procedural dome.
-const skyTex = new THREE.TextureLoader().load('./assets/milkyway.jpg');
-skyTex.colorSpace = THREE.SRGBColorSpace;
-skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-const domeMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, depthTest: false, color: new THREE.Color(0.78, 0.80, 0.86) });
+// Procedural deep-space backdrop (no photographs).
+const domeMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: uniforms.uTime },
+  vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: DOME_FS, side: THREE.BackSide, depthWrite: false, depthTest: false
+});
 const dome = new THREE.Mesh(new THREE.SphereGeometry(620, 48, 32), domeMat);
-dome.rotation.y = 2.35;
 dome.renderOrder = -100;
 dome.frustumCulled = false;
 scene.add(dome);
@@ -528,14 +527,14 @@ function buildStarfield() {
     return palette[0][0];
   }
   // far sky shell
-  for (let i = 0, n = Math.round(30000 * pop); i < n; i++) {
+  for (let i = 0, n = Math.round(95000 * pop); i < n; i++) {
     const u = rand() * 2 - 1, a = rand() * TAU, s = Math.sqrt(1 - u * u);
     const r = 300 + rand() * 130;
     const mag = Math.pow(rand(), 2.7);
     push(d, s * Math.cos(a) * r, u * r, s * Math.sin(a) * r, pickColor(), (0.24 + 1.7 * mag) * r / 340, 0.16 + 0.84 * mag);
   }
   // mid shell
-  for (let i = 0, n = Math.round(6000 * pop); i < n; i++) {
+  for (let i = 0, n = Math.round(16000 * pop); i < n; i++) {
     const u = rand() * 2 - 1, a = rand() * TAU, s = Math.sqrt(1 - u * u);
     const r = 80 + rand() * 170;
     const mag = Math.pow(rand(), 3.4);
@@ -1117,6 +1116,24 @@ if (STILL) {
   if (journey >= 29) document.body.classList.add('skipped');
   if (journey >= 29.5) document.body.classList.add('finale');
   if (journey >= 32) document.body.classList.add('arrived');
+}
+
+// split the greeting into per-character spans for a progressive handwriting reveal
+{
+  const h1 = document.querySelector('#greeting h1');
+  const p = document.querySelector('#greeting p');
+  const split = (el, base, step) => {
+    if (!el) return;
+    const text = el.textContent; el.textContent = '';
+    [...text].forEach((ch, i) => {
+      const span = document.createElement('span');
+      span.textContent = ch === ' ' ? '\u00a0' : ch;
+      span.style.transitionDelay = (base + i * step).toFixed(2) + 's';
+      el.appendChild(span);
+    });
+  };
+  split(h1, 0.15, 0.16);
+  split(p, 2.05, 0.055);
 }
 
 /* =====================================================================

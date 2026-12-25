@@ -34,8 +34,7 @@ Three.js / GLSL 构建。点击画面开始（音乐与动画共用同一时钟�
 - 需要联网加载 Three.js CDN；无网络时显示提示。
 - 关键帧由无头 Chrome（SwiftShader 软件渲染）生成，真机 GPU 帧率未测；建议在目标设备上实测。
 
-## 真实天文影像素材
+## 字体
 
-- 天空背景（全天银河全景）：**ESO/S. Brunier — ESO Milky Way panorama (eso0932a)**，CC BY 4.0，via Wikimedia Commons（`assets/milkyway.jpg`，已裁缩放至 2560×1280）。
-  - https://commons.wikimedia.org/wiki/File:ESO_-_Milky_Way.jpg
-  - https://creativecommons.org/licenses/by/4.0/
+- 中文手写：**Ma Shan Zheng（马善政毛笔楷书）**，SIL Open Font License 1.1（Google Fonts）。已按祝福语字符做子集，压缩为 `assets/fonts/mashanzheng.woff2`。
+- 英文手写：**Caveat**，SIL Open Font License 1.1（Google Fonts），`assets/fonts/caveat.woff2`。
