@@ -217,11 +217,11 @@ float noise3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
 float fbm3(vec3 p){ float s = 0.0, a = 0.5; for(int i=0;i<4;i++){ s += a*noise3(p); p = p*2.03 + 7.1; a *= 0.5; } return s; }
 void main(){
   vec3 d = normalize(vDir);
-  vec3 n = normalize(vec3(-0.029, 0.993, -0.091));
+  vec3 n = normalize(vec3(-0.564, -0.784, 0.257));
   float lat = dot(d, n);
 
   // bright galactic bulge at the centre of the opening shot
-  vec3 c0 = normalize(vec3(-0.30, -0.096, -0.95));
+  vec3 c0 = normalize(vec3(-0.66, 0.241, -0.711));
   float core = pow(max(dot(d, c0), 0.0), 60.0);
   float coreWide = pow(max(dot(d, c0), 0.0), 9.0);
 
@@ -239,8 +239,8 @@ void main(){
 
   vec3 col = vec3(0.0026, 0.0038, 0.0085);
   col += vec3(0.055, 0.085, 0.17) * bandWide * 0.10;
-  vec3 cool = vec3(0.20, 0.30, 0.55);
-  vec3 warm = vec3(0.78, 0.62, 0.42);
+  vec3 cool = vec3(0.24, 0.37, 0.64);
+  vec3 warm = vec3(0.88, 0.74, 0.52);
   vec3 bandCol = mix(cool, warm, clamp(core * 2.2 + 0.22 * coreWide, 0.0, 1.0));
   col += bandCol * mw * 0.46;
   col += warm * core * (0.20 + 0.50 * clump) * 0.35;
@@ -597,8 +597,8 @@ function buildStarfield() {
   }
   // bright star river hugging the Milky Way band — denser, more gorgeous star sea
   {
-    const L0 = Math.hypot(-0.029, 0.993, -0.091);
-    const nx = -0.029 / L0, ny = 0.993 / L0, nz = -0.091 / L0;
+    const L0 = Math.hypot(-0.564, -0.784, 0.257);
+    const nx = -0.564 / L0, ny = -0.784 / L0, nz = 0.257 / L0;
     let b1x = ny, b1y = -nx, b1z = 0; const L1 = Math.hypot(b1x, b1y, b1z); b1x /= L1; b1y /= L1;
     const b2x = ny * b1z - nz * b1y, b2y = nz * b1x - nx * b1z, b2z = nx * b1y - ny * b1x;
     for (let i = 0, n = Math.round(60000 * pop); i < n; i++) {
