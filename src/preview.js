@@ -1301,6 +1301,7 @@ function startGreetFx() {
   const finishDom = () => {
     document.body.classList.add('greet-solid');
     document.querySelectorAll('#greeting h1 span, #greeting p span').forEach(sp => { sp.style.transition = 'none'; sp.style.opacity = '1'; });
+    document.querySelectorAll('#greeting h1, #greeting p').forEach(el => { el.style.opacity = '1'; });
     const fxEl = document.getElementById('greetFx');
     if (fxEl) { fxEl.style.transition = 'none'; fxEl.style.opacity = '0'; }
     const ruleEl = document.querySelector('#greeting .rule');
