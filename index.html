@@ -5,7 +5,9 @@
 <canvas id="scene" aria-label="可拖动旋转的三维银河圣诞树"></canvas><div class="vignette"></div>
 <header class="top"><div class="signature"><span class="mark"></span>FOR XIAOZHOU</div><div class="date">25 DEC · 2026</div></header>
 <div class="copy"><h1>银河里，<br>给小周种一棵树。</h1><div class="line"></div><p>Merry Christmas, across the universe.</p></div>
-<footer class="controls"><span class="hint">拖动探索 · 滚轮或双指缩放</span><div class="actions"><button id="music">♫ 配乐</button><button id="motion" aria-pressed="false">暂停旋转</button><button class="primary" id="wish">点亮星星 ✧</button></div></footer>
+<footer class="controls"><span class="hint">拖动探索 · 滚轮或双指缩放</span><div class="actions"><button id="music">▶</button><button id="motion" aria-pressed="false">暂停旋转</button><button class="primary" id="wish">点亮星星 ✧</button></div></footer>
 <div id="notice" class="notice" role="status"></div><div id="fallback"><p>这里的星空需要支持 WebGL 2 的浏览器。请尝试使用最新版 Chrome 或 Safari。</p></div>
 <div id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="modal"><button class="close" aria-label="关闭">×</button><div id="dialog-content"></div></div></div>
-<script type="module" src="./app.js"></script></body></html>
+<script>
+(()=>{const audio=new Audio('./Cornfield%20Chase.mp3');audio.loop=true;audio.preload='auto';audio.volume=.65;const button=document.getElementById('music');let pending=true;function sync(){button.textContent=audio.paused?'▶':'Ⅱ';button.title=audio.paused?'播放音乐':'暂停音乐';button.setAttribute('aria-label',button.title);}audio.onplay=audio.onpause=sync;sync();function start(){audio.play().then(()=>pending=false).catch(()=>sync());}button.addEventListener('click',e=>{e.stopImmediatePropagation();pending=false;if(audio.paused)start();else audio.pause();},true);document.addEventListener('click',e=>{if(pending&&e.target!==button)start();},true);start();})();
+</script><script type="module" src="./app.js?v=3"></script></body></html>
