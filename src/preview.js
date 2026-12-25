@@ -821,6 +821,46 @@ const armOff = OTH - 3.25 * Math.log(1 + OR * 13);
 const armTh = (r) => 3.25 * Math.log(1 + r * 13) + armOff;
 // The golden ribbon now leaves from the galactic core: the camera spirals down this arm into it.
 const origin = galW(0.12, armTh(0.12), 0);
+const openLook = new THREE.Vector3(-0.7, -33.2, -40.3);   // spiral-arm tip: the centre of the opening frame
+// Intro star chain: the outer spiral arm's tail stretches out to the opening viewpoint —
+// the eye follows it from the bright knot in the centre of the frame down into the galaxy.
+{
+  const cam0 = new THREE.Vector3(86, 41, 248);
+  const tailTip = new THREE.Vector3(79.3, 26.5, 225.8);
+  const chainPts = [
+    new THREE.Vector3(-0.7, -33.2, -40.3),
+    new THREE.Vector3(14.1, -29.6, 61.9),
+    new THREE.Vector3(39.5, -11.0, 146.3),
+    new THREE.Vector3(67.9, 12.3, 201.7),
+    tailTip
+  ];
+  const chainCurve = new THREE.CatmullRomCurve3(chainPts);
+  const dc = newData();
+  const cpop = mobile() ? 0.5 : 1;
+  const NC = Math.round(13000 * cpop);
+  for (let i = 0; i < NC; i++) {
+    const u = rand();
+    const p = chainCurve.getPointAt(u);
+    const rr = 0.35 + 3.2 * Math.pow(rand(), 1.8);
+    const th = rand() * TAU, ph = Math.acos(rand() * 2 - 1);
+    const dx = Math.sin(ph) * Math.cos(th), dy = Math.sin(ph) * Math.sin(th), dz = Math.cos(ph);
+    const mag = Math.pow(rand(), 2.4);
+    const cc = rand() < 0.45 ? mix([1.0, 0.86, 0.62], [1.0, 0.96, 0.86], rand()) : mix([0.72, 0.82, 1.0], [0.95, 0.97, 1.0], rand());
+    const d0 = p.distanceTo(cam0);
+    push(dc, p.x + dx * rr, p.y + dy * rr, p.z + dz * rr, cc, (0.7 + 1.8 * mag) * d0 / 1200, 0.25 + 0.65 * mag);
+  }
+  // bright knot at the tail tip (centre of the opening shot)
+  const d0t = tailTip.distanceTo(cam0);
+  for (let i = 0; i < Math.round(1800 * cpop); i++) {
+    const rr = 2.8 * Math.pow(rand(), 1.4);
+    const th = rand() * TAU, ph = Math.acos(rand() * 2 - 1);
+    const mag = Math.pow(rand(), 2.2);
+    push(dc, tailTip.x + Math.sin(ph) * Math.cos(th) * rr, tailTip.y + Math.sin(ph) * Math.sin(th) * rr, tailTip.z + Math.cos(ph) * rr,
+      mix([1.0, 0.88, 0.66], [1.0, 0.98, 0.9], rand()), (0.7 + 2.0 * mag) * d0t / 1200, 0.3 + 0.65 * mag);
+  }
+  scene.add(makeStars(dc, 0, { twinkle: 1 }));
+}
+
 const treeBase = new THREE.Vector3(...spiral(1, 0.52));
 
 const treeCurvePts = [];
@@ -1056,7 +1096,7 @@ function followCam(t, back, up, side) {
 // 11.4 丝带从核心射出 → 12–13.6 追丝带飞出 → 14.4+ 环绕圣诞树。
 // Keys are spaced so the Catmull-Rom tangent stays smooth (no dive / departure spikes).
 const camKeys = [
-  { t: 0,    p: new THREE.Vector3(70, 34, 210) },
+  { t: 0,    p: new THREE.Vector3(86, 41, 248) },
   { t: 2.4,  p: new THREE.Vector3(40, 20, 120) },
   { t: 4.0,  p: new THREE.Vector3(10, 6, 40) },
   { t: 5.2,  p: galW(1.02, armTh(1.02) + 0.08, 0.10 * GAL.R) },
@@ -1429,12 +1469,7 @@ window.addEventListener('beforeunload', () => document.body.classList.add('leavi
     if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
     forward.normalize();
     tmpLook.copy(tmpPos).addScaledVector(forward, 20);
-    // opening: look out into the star sea, then swing round to the galaxy
-    if (t < 5.8) {
-      tmpSea.copy(tmpPos).sub(gc).normalize();
-      tmpSea.addScaledVector(domeBandN, -tmpSea.dot(domeBandN)).normalize().multiplyScalar(80).add(tmpPos);
-      tmpLook.lerp(tmpSea, 1 - smoother(t / 4.4));
-    }
+    tmpLook.lerp(openLook, (1 - smoother((t - 0.4) / 3.0)) * 0.9);
     // Spiral phase: keep the galactic core in frame while orbiting down the arm.
     tmpLook.lerp(gc, smooth(t, 4.6, 5.8) * (1 - smooth(t, 10.6, 11.4)));
     // Ribbon leaves the core -> lock onto the tree.
@@ -1503,11 +1538,7 @@ if (params.has('dump')) {
     if (_fwd.lengthSq() < 0.001) _fwd.set(0, 0, -1);
     _fwd.normalize();
     const _look = _p.clone().addScaledVector(_fwd, 20);
-    if (tt < 5.8) {
-      const _sea = _p.clone().sub(gc).normalize();
-      _sea.addScaledVector(domeBandN, -_sea.dot(domeBandN)).normalize().multiplyScalar(80).add(_p);
-      _look.lerp(_sea, 1 - smoother(tt / 4.4));
-    }
+    _look.lerp(openLook, (1 - smoother((tt - 0.4) / 3.0)) * 0.9);
     _look.lerp(gc, smooth(tt, 4.6, 5.8) * (1 - smooth(tt, 10.6, 11.4)));
     _look.lerp(treeLook, smoother((tt - 11.4) / 3.8));
     _look.sub(_p).normalize();
