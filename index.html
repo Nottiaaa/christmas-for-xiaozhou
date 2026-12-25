@@ -242,6 +242,12 @@ const G0 = new THREE.Vector3(GAL.x, GAL.y, GAL.z);
 
 const GALAXY_FS = `
 uniform float uBright;
+uniform vec2 uSeed;
+uniform float uArms;
+uniform float uPitch;
+uniform vec3 uTint;
+uniform float uDust;
+uniform float uCore;
 varying vec2 vP;
 const float PI = 3.14159265;
 const float TAU = 6.2831853;
@@ -256,15 +262,21 @@ void main(){
   float th = atan(p.y, p.x);
 
   // Irregular (flocculent) arms: multi-scale angular perturbation breaks the perfect spiral.
-  float thW = th + (fbm(p * 1.7 + 4.0) - 0.5) * 0.85 + (fbm(p * 4.4 + 8.5) - 0.5) * 0.42;
+  float thW = th + (fbm(p * 1.7 + uSeed + 4.0) - 0.5) * 0.85 + (fbm(p * 4.4 + uSeed * 1.7 + 8.5) - 0.5) * 0.42;
   // keep the pitch identical to the particle layer (3.25 * log(1 + r*13)) so stars land on the arms
-  float phase = 3.25 * log(1.0 + max(r, 0.015) * 13.0);
+  float phase = uPitch * log(1.0 + max(r, 0.015) * 13.0);
   float w = 0.17 + 0.30 * r;
-  float arms = ridge(thW - phase, w) + ridge(thW - phase - PI, w)
-             + 0.45 * ridge(thW - phase - PI * 0.5, w * 1.4) + 0.45 * ridge(thW - phase - PI * 1.5, w * 1.4);
+  float arms;
+  if (uArms < 3.0) {
+    arms = ridge(thW - phase, w) + ridge(thW - phase - PI, w)
+         + 0.45 * ridge(thW - phase - PI * 0.5, w * 1.4) + 0.45 * ridge(thW - phase - PI * 1.5, w * 1.4);
+  } else {
+    arms = ridge(thW - phase, w * 1.15) + ridge(thW - phase - PI * 0.5, w * 1.15)
+         + ridge(thW - phase - PI, w * 1.15) + ridge(thW - phase - PI * 1.5, w * 1.15);
+  }
   float armFade = smoothstep(0.02, 0.12, r) * (1.0 - smoothstep(0.68, 1.04, r));
-  float cl = fbm(p * 6.0 + vec2(3.1, 7.7));
-  float cl2 = fbm(p * 16.0 + vec2(9.2, 1.3));
+  float cl = fbm(p * 6.0 + uSeed * 2.3 + vec2(3.1, 7.7));
+  float cl2 = fbm(p * 16.0 + uSeed * 3.1 + vec2(9.2, 1.3));
   float clump = 0.32 + 0.95 * cl + 0.45 * (cl2 - 0.5);
   arms *= armFade * clump;
 
@@ -272,7 +284,7 @@ void main(){
   float dw = 0.075 + 0.13 * r;
   float dsum = ridge(thW - phase + 0.33, dw) + ridge(thW - phase - PI + 0.33, dw)
              + 0.45 * ridge(thW - phase - PI * 0.5 + 0.33, dw * 1.35) + 0.45 * ridge(thW - phase - PI * 1.5 + 0.33, dw * 1.35);
-  float dustN = 0.42 + 0.80 * fbm(p * 11.0 + 37.0);
+  float dustN = 0.42 + 0.80 * fbm(p * 11.0 + uSeed * 5.0 + 37.0);
   float dust = clamp(dsum * dustN * 1.6, 0.0, 1.0) * smoothstep(0.05, 0.16, r) * (1.0 - smoothstep(0.78, 0.98, r));
 
   vec3 cArm = vec3(0.34, 0.47, 0.95);
@@ -286,7 +298,7 @@ void main(){
   vec3 col = cDisk * disk;
   col += cArm * arms * 0.30;
   col += cYoung * pow(arms, 2.0) * 0.16 * smoothstep(0.30, 0.78, cl2);
-  float hii = smoothstep(0.60, 0.80, fbm(p * 13.0 + 21.0)) * arms;
+  float hii = smoothstep(0.60, 0.80, fbm(p * 13.0 + uSeed * 7.0 + 21.0)) * arms;
   col += cHii * hii * 0.10;
 
   // Elongated bar + warm bulge (no round halo).
@@ -296,23 +308,35 @@ void main(){
   col += cBulge * bulge;
 
   // Compact core — placed BEFORE dust so the central lane can cross it; no overexposed blob.
-  col += cCore * exp(-pow(r / 0.055, 1.8)) * 0.5;
+  col += cCore * exp(-pow(r / (0.055 * uCore), 1.8)) * 0.5;
 
   // Dust absorbs all light (multiplicative).
-  col *= 1.0 - 0.92 * dust;
+  col *= 1.0 - uDust * dust;
 
   // Subtle warm inner glow, kept faint and contained.
   col += vec3(1.0, 0.82, 0.58) * exp(-pow(r / 0.09, 2.0)) * 0.05;
 
   float edge = 1.0 - smoothstep(1.02, 1.28, r);
-  gl_FragColor = vec4(col * edge * uBright, 1.0);
+  gl_FragColor = vec4(col * uTint * edge * uBright, 1.0);
 }`;
-const galaxyMat = new THREE.ShaderMaterial({
-  uniforms: { uBright: { value: 1 } },
-  vertexShader: `uniform float uR; varying vec2 vP; void main(){ vP = position.xy / uR; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: GALAXY_FS, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
-});
-galaxyMat.uniforms.uR = { value: GAL.R };
+const GALAXY_VS = `uniform float uR; varying vec2 vP; void main(){ vP = position.xy / uR; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+// Same full-quality galaxy shader for the main galaxy AND the distant ones — only the seed,
+// arm count/pitch, tint, dust, core scale and inclination differ (no simplified blobs).
+function galaxyMaterial(opts = {}) {
+  const { bright = 1, seed = 0, arms = 2, pitch = 3.25, tint = [1, 1, 1], dust = 0.92, core = 1, radius = GAL.R } = opts;
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uBright: { value: bright },
+      uSeed: { value: new THREE.Vector2(seed * 13.7, seed * 7.3) },
+      uArms: { value: arms }, uPitch: { value: pitch },
+      uTint: { value: new THREE.Color(tint[0], tint[1], tint[2]) },
+      uDust: { value: dust }, uCore: { value: core }, uR: { value: radius }
+    },
+    vertexShader: GALAXY_VS, fragmentShader: GALAXY_FS,
+    side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+}
+const galaxyMat = galaxyMaterial();
 const galaxyPlane = new THREE.Mesh(new THREE.PlaneGeometry(GAL.R * 2.56, GAL.R * 2.56), galaxyMat);
 galaxyPlane.frustumCulled = false;
 galaxySpin.add(galaxyPlane);
@@ -437,109 +461,36 @@ function buildStarfield() {
 scene.add(buildStarfield());
 
 /* =====================================================================
-   3b. Multi-scale deep field: a few distinct distant galaxies (elliptical,
-   face-on spiral, edge-on, barred, irregular) + many tiny unresolved ones.
-   Each morphology is a different shader branch, so they never repeat the
-   main galaxy's swirl like V13's "sticker" clones did.
+   3b. Multi-scale deep field: distant galaxies use the SAME full-quality
+   flocculent galaxy shader as the main galaxy — only seed, arm count and
+   pitch, tint, dust, core scale and inclination differ. Same kind of
+   object at different distances: never simplified blobs or cloned stickers.
    ===================================================================== */
-const FAR_GALAXY_VS = `
-uniform float uR;
-varying vec2 vP;
-void main(){ vP = position.xy / (uR * 1.3); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const FAR_GALAXY_FS = `
-uniform float uBright;
-uniform float uKind;
-uniform vec3 uTint;
-varying vec2 vP;
-float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); float a = hash(i), b = hash(i+vec2(1,0)), c = hash(i+vec2(0,1)), d = hash(i+vec2(1,1)); return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }
-float fbm(vec2 p){ float s = 0.0, a = 0.5; for(int i=0;i<4;i++){ s += a*noise(p); p = p*2.1 + 3.7; a *= 0.5; } return s; }
-void main(){
-  vec2 p = vP;
-  float r = length(p);
-  float edge = 1.0 - smoothstep(0.82, 1.0, r);
-  if (edge <= 0.002) discard;
-  vec3 col = vec3(0.0);
-  if (uKind < 0.5) {
-    // elliptical galaxy: smooth core + halo, slightly elongated
-    vec2 q = p * vec2(1.0, 0.55);
-    float rr = length(q);
-    col += uTint * exp(-rr * 2.6) * 1.05;
-    col += uTint * exp(-rr * 6.0) * 0.55;
-  } else if (uKind < 1.5) {
-    // face-on spiral
-    float th = atan(p.y, p.x);
-    float phase = 2.6 * log(1.0 + r * 4.2);
-    float w = 0.55;
-    float a1 = mod(th - phase, 6.2831853) - 3.14159265;
-    float a2 = mod(th - phase - 3.14159265, 6.2831853) - 3.14159265;
-    float arms = exp(-a1*a1/(w*w)) + exp(-a2*a2/(w*w));
-    float n = fbm(p * 3.0 + 2.0);
-    col += uTint * arms * (0.35 + 0.65 * n) * smoothstep(0.04, 0.55, r);
-    col += uTint * exp(-r * 4.5) * 0.5;
-  } else if (uKind < 2.5) {
-    // edge-on (NGC 4565): thin disk + dust lane + bright nucleus
-    vec2 q = p * vec2(1.0, 7.0);
-    float disk = exp(-q.x*q.x*3.0) * exp(-q.y*q.y);
-    float lane = exp(-q.x*q.x*9.0) * exp(-q.y*q.y);
-    float nuc = exp(-q.x*q.x*40.0) * exp(-q.y*q.y*0.5);
-    col += uTint * disk * 1.15;
-    col -= uTint * lane * 0.5;
-    col += uTint * nuc * 0.5;
-    col = max(col, vec3(0.0));
-  } else if (uKind < 3.5) {
-    // barred spiral
-    vec2 b = p * mat2(0.9, -0.4, 0.4, 0.9);
-    float bar = exp(-pow(b.x / 0.55, 2.0) - pow(b.y / 0.13, 2.0));
-    float th = atan(p.y, p.x);
-    float phase = 2.4 * log(1.0 + r * 4.2);
-    float a1 = mod(th - phase, 6.2831853) - 3.14159265;
-    float a2 = mod(th - phase - 3.14159265, 6.2831853) - 3.14159265;
-    float arms = exp(-a1*a1/0.5) + exp(-a2*a2/0.5);
-    col += uTint * bar * 0.8;
-    col += uTint * arms * 0.45 * smoothstep(0.08, 0.6, r);
-    col += uTint * exp(-r * 4.0) * 0.35;
-  } else {
-    // irregular: clumpy faint blob
-    float n = fbm(p * 4.0 + 5.0);
-    float clumps = smoothstep(0.45, 0.92, n) * exp(-r * 2.0);
-    col += uTint * clumps * 0.9;
-    col += uTint * exp(-r * 6.0) * 0.25;
-  }
-  gl_FragColor = vec4(col * edge * uBright, 1.0);
-}`;
 const distantGalaxies = new THREE.Group();
 scene.add(distantGalaxies);
-function addFarGalaxy(x, y, z, r, rx, ry, rz, kind, tint, bright) {
-  const mat = new THREE.ShaderMaterial({
-    uniforms: {
-      uBright: { value: bright }, uKind: { value: kind },
-      uTint: { value: new THREE.Color(tint[0], tint[1], tint[2]) }, uR: { value: r }
-    },
-    vertexShader: FAR_GALAXY_VS, fragmentShader: FAR_GALAXY_FS,
-    side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.6, r * 2.6), mat);
+function addFarGalaxy(x, y, z, r, rx, ry, rz, params) {
+  const mat = galaxyMaterial({ ...params, radius: r });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.56, r * 2.56), mat);
   mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz);
   mesh.frustumCulled = false;
   distantGalaxies.add(mesh);
   return mesh;
 }
 const FAR_SPECS = [
-  // x, y, z, r, rx, ry, rz, kind, tint(rgb), bright
-  [-210, 90, -330, 26, -0.5, 0.3, 0.6, 1, [0.55, 0.72, 1.0], 0.42],
-  [240, 70, -400, 34, -1.3, 0.2, -0.4, 2, [0.85, 0.82, 0.95], 0.40],
-  [-320, -50, -260, 18, -0.2, 0.9, 1.2, 3, [0.95, 0.72, 0.5], 0.38],
-  [150, -120, -380, 22, -0.9, 0.4, 1.0, 0, [0.95, 0.8, 0.6], 0.36],
-  [60, 150, -460, 30, -0.4, 0.5, -0.8, 1, [0.5, 0.66, 0.95], 0.34],
-  [-150, -160, -240, 16, -1.4, 0.1, 0.5, 4, [0.75, 0.8, 0.95], 0.30],
-  [320, 40, -440, 20, -0.6, 0.6, -1.0, 2, [0.9, 0.85, 0.9], 0.32],
-  [-60, 130, -300, 15, -0.3, 0.2, 0.3, 3, [0.9, 0.7, 0.55], 0.30],
-  [210, -80, -200, 12, -1.5, 0.3, 0.7, 4, [0.65, 0.7, 0.9], 0.28],
-  [-280, 10, -430, 28, -0.7, 0.4, -0.6, 0, [0.92, 0.78, 0.62], 0.34]
+  // x, y, z, r, rx, ry, rz, { seed, arms, pitch, tint, bright }
+  [-210, 90, -330, 26, -0.5, 0.3, 0.6, { seed: 1, arms: 2, pitch: 3.0, tint: [0.82, 0.95, 1.12], bright: 0.50 }],
+  [240, 70, -400, 34, -1.25, 0.2, -0.4, { seed: 2, arms: 4, pitch: 3.6, tint: [1.0, 0.95, 0.88], bright: 0.50 }],
+  [-320, -50, -260, 18, -0.2, 0.9, 1.2, { seed: 3, arms: 2, pitch: 4.0, tint: [1.12, 0.92, 0.76], bright: 0.45 }],
+  [150, -120, -380, 22, -1.42, 0.4, 1.0, { seed: 4, arms: 2, pitch: 2.7, tint: [0.88, 0.95, 1.08], bright: 0.45 }],
+  [60, 150, -460, 30, -0.4, 0.5, -0.8, { seed: 5, arms: 4, pitch: 3.4, tint: [0.82, 0.95, 1.12], bright: 0.44 }],
+  [-150, -160, -240, 16, -1.45, 0.1, 0.5, { seed: 6, arms: 2, pitch: 3.8, tint: [1.06, 0.95, 0.84], bright: 0.42 }],
+  [320, 40, -440, 20, -0.6, 0.6, -1.0, { seed: 7, arms: 4, pitch: 2.9, tint: [1.0, 0.92, 0.85], bright: 0.44 }],
+  [-60, 130, -300, 15, -1.35, 0.2, 0.3, { seed: 8, arms: 2, pitch: 3.5, tint: [1.1, 0.9, 0.75], bright: 0.42 }],
+  [210, -80, -200, 12, -1.5, 0.3, 0.7, { seed: 9, arms: 2, pitch: 3.2, tint: [0.8, 0.92, 1.1], bright: 0.42 }],
+  [-280, 10, -430, 28, -0.7, 0.4, -0.6, { seed: 10, arms: 4, pitch: 3.1, tint: [1.0, 0.93, 0.82], bright: 0.46 }]
 ];
-for (const [x, y, z, r, rx, ry, rz, kind, tint, bright] of FAR_SPECS) {
-  addFarGalaxy(x, y, z, r, rx, ry, rz, kind, tint, bright);
+for (const [x, y, z, r, rx, ry, rz, params] of FAR_SPECS) {
+  addFarGalaxy(x, y, z, r, rx, ry, rz, params);
 }
 // many tiny unresolved galaxies across the deep field
 {
