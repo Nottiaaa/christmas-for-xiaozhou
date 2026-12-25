@@ -376,7 +376,7 @@ function fbmJS(x, y) {
 
 
 // star layer for the galaxies we fly through (volumetric, own colour palette)
-function buildTransitStars(R, warm, phaseShift) {
+function buildTransitStars(R, warm, phaseShift, style = 'spiral') {
   const d = newData();
   const pop = mobile() ? 0.5 : 1;
   const pal = warm
@@ -386,25 +386,69 @@ function buildTransitStars(R, warm, phaseShift) {
     : (k) => k < 0.55 ? mix([0.34, 0.60, 1.0], [0.58, 0.80, 1.0], rand())
            : k < 0.86 ? mix([0.72, 0.83, 1.0], [0.92, 0.96, 1.0], rand())
                      : mix([1.0, 0.82, 0.58], [1.0, 0.93, 0.8], rand());
-  const nArms = Math.round(26000 * pop);
-  for (let i = 0; i < nArms; i++) {
-    const r = 0.06 + Math.pow(rand(), 0.82) * 0.95;
-    const major = rand() < 0.66;
-    const off = major ? (rand() < 0.5 ? 0 : Math.PI) : (rand() < 0.5 ? Math.PI * 0.5 : Math.PI * 1.5);
-    const ph = 3.25 * Math.log(1 + r * 13) + phaseShift;
-    const th0 = ph + off;
-    const th = th0 + gauss() * (0.10 + 0.19 * r) + (fbmJS(r * 5.0, th0 * 0.9) - 0.5) * 0.55;
-    const rr = r * (1 + gauss() * 0.030);
-    const x = Math.cos(th) * rr * R, y = Math.sin(th) * rr * R, z = gauss() * (0.006 + 0.018 * r) * R;
-    const mag = Math.pow(rand(), 4.0);
-    push(d, x, y, z, pal(rand()), (0.10 + mag * 0.42) * (R / GAL.R), 0.12 + rand() * 0.28 + mag * 0.20);
+  const sizeK = R / GAL.R;
+  const n = Math.round(24000 * pop);
+  if (style === 'elliptical') {
+    // smooth ellipsoid — no arms
+    for (let i = 0; i < n; i++) {
+      const sc = 0.035 + Math.pow(rand(), 1.8) * 0.30;
+      const x = gauss() * sc * R, y = gauss() * sc * R * 0.80, z = gauss() * sc * R * 0.62;
+      const mag = Math.pow(rand(), 4.0);
+      push(d, x, y, z, pal(rand()), (0.10 + mag * 0.42) * sizeK, 0.14 + rand() * 0.26 + mag * 0.20);
+    }
+  } else if (style === 'irregular') {
+    const nC = 4 + Math.floor(rand() * 3);
+    const clumps = [];
+    for (let c = 0; c < nC; c++) clumps.push([gauss() * 0.26 * R, gauss() * 0.2 * R, gauss() * 0.12 * R, (0.05 + rand() * 0.12) * R]);
+    for (let i = 0; i < n; i++) {
+      const c = clumps[Math.floor(rand() * nC)];
+      const x = c[0] + gauss() * c[3], y = c[1] + gauss() * c[3], z = c[2] + gauss() * c[3] * 0.7;
+      const mag = Math.pow(rand(), 4.0);
+      push(d, x, y, z, pal(rand()), (0.10 + mag * 0.42) * sizeK, 0.12 + rand() * 0.26 + mag * 0.20);
+    }
+  } else if (style === 'edgeon') {
+    // thin disk, group rotation tilts it to be seen edge-on
+    for (let i = 0; i < n; i++) {
+      const r = Math.min(1.05, -0.30 * Math.log(Math.max(1e-5, rand())));
+      const a = rand() * TAU;
+      const x = Math.cos(a) * r * R, y = Math.sin(a) * r * R;
+      const z = gauss() * 0.020 * R * (0.5 + r);
+      const mag = Math.pow(rand(), 4.0);
+      push(d, x, y, z, pal(rand()), (0.10 + mag * 0.42) * sizeK, 0.12 + rand() * 0.26 + mag * 0.20);
+    }
+  } else if (style === 'spiral4') {
+    for (let i = 0; i < n; i++) {
+      const r = 0.06 + Math.pow(rand(), 0.82) * 0.95;
+      const arm = Math.floor(rand() * 4) * (Math.PI / 2);
+      const ph = 3.25 * Math.log(1 + r * 13) + phaseShift + arm;
+      const th = ph + gauss() * (0.10 + 0.19 * r) + (fbmJS(r * 5.0, ph * 0.9) - 0.5) * 0.55;
+      const rr = r * (1 + gauss() * 0.030);
+      const x = Math.cos(th) * rr * R, y = Math.sin(th) * rr * R, z = gauss() * (0.006 + 0.018 * r) * R;
+      const mag = Math.pow(rand(), 4.0);
+      push(d, x, y, z, pal(rand()), (0.10 + mag * 0.42) * sizeK, 0.12 + rand() * 0.28 + mag * 0.20);
+    }
+  } else {
+    for (let i = 0; i < n; i++) {
+      const r = 0.06 + Math.pow(rand(), 0.82) * 0.95;
+      const major = rand() < 0.66;
+      const off = major ? (rand() < 0.5 ? 0 : Math.PI) : (rand() < 0.5 ? Math.PI * 0.5 : Math.PI * 1.5);
+      const ph = 3.25 * Math.log(1 + r * 13) + phaseShift;
+      const th0 = ph + off;
+      const th = th0 + gauss() * (0.10 + 0.19 * r) + (fbmJS(r * 5.0, th0 * 0.9) - 0.5) * 0.55;
+      const rr = r * (1 + gauss() * 0.030);
+      const x = Math.cos(th) * rr * R, y = Math.sin(th) * rr * R, z = gauss() * (0.006 + 0.018 * r) * R;
+      const mag = Math.pow(rand(), 4.0);
+      push(d, x, y, z, pal(rand()), (0.10 + mag * 0.42) * sizeK, 0.12 + rand() * 0.28 + mag * 0.20);
+    }
   }
-  const nBulge = Math.round(6000 * pop);
-  for (let i = 0; i < nBulge; i++) {
-    const sc = 0.030 + Math.pow(rand(), 1.7) * 0.115;
-    const x = gauss() * sc * R * 0.95, y = gauss() * sc * R * 0.62, z = gauss() * sc * R * 0.48;
-    const mag = Math.pow(rand(), 3.0);
-    push(d, x, y, z, pal(rand()), (0.10 + mag * 0.34) * (R / GAL.R), 0.12 + rand() * 0.26 + mag * 0.16);
+  if (style !== 'elliptical') {
+    const nBulge = Math.round(6000 * pop);
+    for (let i = 0; i < nBulge; i++) {
+      const sc = 0.030 + Math.pow(rand(), 1.7) * 0.115;
+      const x = gauss() * sc * R * 0.95, y = gauss() * sc * R * 0.62, z = gauss() * sc * R * 0.48;
+      const mag = Math.pow(rand(), 3.0);
+      push(d, x, y, z, pal(rand()), (0.10 + mag * 0.34) * sizeK, 0.12 + rand() * 0.26 + mag * 0.16);
+    }
   }
   return makeStars(d, 0, { twinkle: 0.7, cap: 26, near: 2.2 });
 }
@@ -485,22 +529,22 @@ scene.add(buildStarfield());
 const distantGalaxies = new THREE.Group();
 scene.add(distantGalaxies);
 const FAR_SPECS = [
-  // x, y, z, R, rx, ry, rz, warm, phaseShift
-  [-330, 170, -520, 27, -0.5, 0.3, 0.6, true, 0.7],
-  [330, 150, -560, 34, -1.25, 0.2, -0.4, false, 1.9],
-  [-430, -70, -380, 19, -0.2, 0.9, 1.2, true, 2.3],
-  [250, -190, -500, 24, -1.42, 0.4, 1.0, false, 3.1],
-  [70, 240, -600, 30, -0.4, 0.5, -0.8, true, 4.2],
-  [-240, -230, -400, 18, -1.45, 0.1, 0.5, false, 5.0],
-  [400, 60, -520, 22, -0.6, 0.6, -1.0, true, 5.8],
-  [-110, 210, -420, 16, -1.35, 0.2, 0.3, false, 6.6],
-  [290, -130, -330, 15, -1.5, 0.3, 0.7, true, 7.4],
-  [-390, 20, -560, 30, -0.7, 0.4, -0.6, false, 8.1]
+  // x, y, z, R, rx, ry, rz, warm, phaseShift, style
+  [-330, 170, -520, 27, -0.5, 0.3, 0.6, true, 0.7, 'spiral'],
+  [330, 150, -560, 34, -1.25, 0.2, -0.4, false, 1.9, 'edgeon'],
+  [-430, -70, -380, 19, -0.2, 0.9, 1.2, true, 2.3, 'elliptical'],
+  [250, -190, -500, 24, -0.4, 0.4, 1.0, false, 3.1, 'spiral4'],
+  [70, 240, -600, 30, -0.4, 0.5, -0.8, true, 4.2, 'irregular'],
+  [-240, -230, -400, 18, -1.45, 0.1, 0.5, false, 5.0, 'edgeon'],
+  [400, 60, -520, 22, -0.6, 0.6, -1.0, true, 5.8, 'elliptical'],
+  [-110, 210, -420, 16, -1.35, 0.2, 0.3, false, 6.6, 'spiral4'],
+  [290, -130, -330, 15, -1.5, 0.3, 0.7, true, 7.4, 'irregular'],
+  [-390, 20, -560, 30, -0.7, 0.4, -0.6, false, 8.1, 'irregular']
 ];
-for (const [x, y, z, R, rx, ry, rz, warm, ps] of FAR_SPECS) {
+for (const [x, y, z, R, rx, ry, rz, warm, ps, style] of FAR_SPECS) {
   const grp = new THREE.Group();
   grp.position.set(x, y, z); grp.rotation.set(rx, ry, rz);
-  grp.add(buildTransitStars(R, warm, ps));
+  grp.add(buildTransitStars(R, warm, ps, style));
   distantGalaxies.add(grp);
 }
 // many tiny unresolved galaxies across the deep field
@@ -710,7 +754,7 @@ const routeGalaxies = [];
     mesh.frustumCulled = false;
     scene.add(mesh);
     // volumetric star layer (own colour palette), same orientation as the disc
-    const stars = buildTransitStars(sp.R, sp.warm, sp.f * 3.1);
+    const stars = buildTransitStars(sp.R, sp.warm, sp.f * 3.1, sp.f > 0.5 ? 'spiral4' : 'spiral');
     const grp = new THREE.Group();
     grp.position.copy(c);
     grp.quaternion.copy(mesh.quaternion);
