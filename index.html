@@ -647,7 +647,7 @@ scene.add(buildStarfield());
 // Opening fly-through: near stars + streaks around the first camera move, so the
 // Milky Way band opening feels like flying straight through a star field.
 {
-  const a0 = new THREE.Vector3(70, 34, 210), a1 = new THREE.Vector3(40, 20, 120);
+  const a0 = new THREE.Vector3(70, 34, 210), a1 = new THREE.Vector3(76.5, 22.7, 189.8);
   const vdir = a1.clone().sub(a0).normalize();
   const p0 = a0.clone().addScaledVector(vdir, -70);
   const p1 = a1.clone().addScaledVector(vdir, 70);
@@ -1158,6 +1158,7 @@ function followCam(t, back, up, side) {
 // Keys are spaced so the Catmull-Rom tangent stays smooth (no dive / departure spikes).
 const camKeys = [
   { t: 0,    p: new THREE.Vector3(70, 34, 210) },
+  { t: 1.2,  p: new THREE.Vector3(76.5, 22.7, 189.8) },
   { t: 2.4,  p: new THREE.Vector3(40, 20, 120) },
   { t: 4.0,  p: new THREE.Vector3(10, 6, 40) },
   { t: 5.2,  p: galW(1.02, armTh(1.02) + 0.08, 0.10 * GAL.R) },
@@ -1544,9 +1545,8 @@ function animate(now) {
     forward.normalize();
     tmpLook.copy(tmpPos).addScaledVector(forward, 20);
     if (t < 5.8) {
-      // opening: only the Milky Way band (no galaxy in frame); then the look swings to the galaxy
-      tmpBandLook.copy(tmpPos).addScaledVector(bandLookDir, 80);
-      tmpLook.lerp(tmpBandLook, 1 - smooth(t, 2.2, 4.4));
+      // opening: fly straight at the Milky Way band; the tangent-based look follows the path
+      // as it curves round to the galaxy.
       tmpLook.lerp(gc, smooth(t, 3.4, 5.0));
     }
     // Spiral phase: keep the galactic core in frame while orbiting down the arm.
@@ -1625,8 +1625,6 @@ if (params.has('dump')) {
     _fwd.normalize();
     const _look = _p.clone().addScaledVector(_fwd, 20);
     if (tt < 5.8) {
-      const _bl = _p.clone().addScaledVector(bandLookDir, 80);
-      _look.lerp(_bl, 1 - smooth(tt, 2.2, 4.4));
       _look.lerp(gc, smooth(tt, 3.4, 5.0));
     }
     _look.lerp(gc, smooth(tt, 4.6, 5.8) * (1 - smooth(tt, 10.6, 11.4)));
