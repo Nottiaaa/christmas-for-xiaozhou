@@ -478,6 +478,36 @@ function buildTransitStars(R, warm, phaseShift, style = 'spiral') {
   }
   return makeStars(d, 0, { twinkle: 0.7, cap: 26, near: 2.2 });
 }
+
+// spherical star cluster — the camera actually flies through its volume
+function buildStarCluster(R, warm) {
+  const d = newData();
+  const pop = mobile() ? 0.5 : 1;
+  const pal = warm
+    ? (k) => k < 0.45 ? mix([1.0, 0.80, 0.46], [1.0, 0.94, 0.76], rand())
+           : k < 0.85 ? mix([1.0, 0.88, 0.66], [1.0, 0.96, 0.88], rand())
+                     : mix([1.0, 0.62, 0.38], [1.0, 0.82, 0.56], rand())
+    : (k) => k < 0.55 ? mix([0.40, 0.62, 1.0], [0.62, 0.82, 1.0], rand())
+           : k < 0.86 ? mix([0.76, 0.84, 1.0], [0.94, 0.97, 1.0], rand())
+                     : mix([1.0, 0.84, 0.62], [1.0, 0.94, 0.82], rand());
+  const sizeK = R / GAL.R;
+  const n = Math.round(30000 * pop);
+  for (let i = 0; i < n; i++) {
+    const r = R * Math.pow(rand(), 1.45);       // dense core -> sparse halo
+    const cz = rand() * 2 - 1, ph = rand() * TAU, ss = Math.sqrt(1 - cz * cz);
+    const x = ss * Math.cos(ph) * r, y = cz * r, z = ss * Math.sin(ph) * r;
+    const mag = Math.pow(rand(), 4.0);
+    push(d, x, y, z, pal(rand()), (0.10 + mag * 0.42) * sizeK, 0.12 + rand() * 0.26 + mag * 0.22);
+  }
+  const nCore = Math.round(6000 * pop);
+  for (let i = 0; i < nCore; i++) {
+    const sc = 0.05 + 0.12 * rand();
+    const x = gauss() * sc * R, y = gauss() * sc * R, z = gauss() * sc * R;
+    const mag = Math.pow(rand(), 3.0);
+    push(d, x, y, z, pal(rand()), (0.10 + mag * 0.34) * sizeK, 0.12 + rand() * 0.26 + mag * 0.18);
+  }
+  return makeStars(d, 0, { twinkle: 0.7, cap: 26, near: 2.2 });
+}
 galaxySpin.add(buildGalaxyParticles());
 // soft volumetric gas clouds inside the disk so flying through has real depth
 {
@@ -556,15 +586,15 @@ const distantGalaxies = new THREE.Group();
 scene.add(distantGalaxies);
 const FAR_SPECS = [
   // x, y, z, R, rx, ry, rz, warm, phaseShift, style
-  [-330, 170, -520, 27, -0.5, 0.3, 0.6, true, 0.7, 'spiral'],
-  [330, 150, -560, 34, -1.25, 0.2, -0.4, false, 1.9, 'edgeon'],
-  [-430, -70, -380, 19, -0.2, 0.9, 1.2, true, 2.3, 'elliptical'],
-  [250, -190, -500, 24, -0.4, 0.4, 1.0, false, 3.1, 'spiral4'],
-  [70, 240, -600, 30, -0.4, 0.5, -0.8, true, 4.2, 'irregular'],
-  [-240, -230, -400, 18, -1.45, 0.1, 0.5, false, 5.0, 'edgeon'],
-  [400, 60, -520, 22, -0.6, 0.6, -1.0, true, 5.8, 'elliptical'],
-  [-110, 210, -420, 16, -1.35, 0.2, 0.3, false, 6.6, 'spiral4'],
-  [290, -130, -330, 15, -1.5, 0.3, 0.7, true, 7.4, 'irregular'],
+  [-238, 122, -374, 59, -0.5, 0.3, 0.6, true, 0.7, 'spiral'],
+  [238, 108, -403, 75, -1.25, 0.2, -0.4, false, 1.9, 'edgeon'],
+  [-310, -50, -274, 42, -0.2, 0.9, 1.2, true, 2.3, 'elliptical'],
+  [180, -137, -360, 53, -0.4, 0.4, 1.0, false, 3.1, 'spiral4'],
+  [50, 173, -432, 66, -0.4, 0.5, -0.8, true, 4.2, 'irregular'],
+  [-173, -166, -288, 40, -1.45, 0.1, 0.5, false, 5.0, 'edgeon'],
+  [288, 43, -374, 48, -0.6, 0.6, -1.0, true, 5.8, 'elliptical'],
+  [-79, 151, -302, 35, -1.35, 0.2, 0.3, false, 6.6, 'spiral4'],
+  [209, -94, -238, 33, -1.5, 0.3, 0.7, true, 7.4, 'irregular'],
   [-390, 20, -560, 30, -0.7, 0.4, -0.6, false, 8.1, 'irregular']
 ];
 for (const [x, y, z, R, rx, ry, rz, warm, ps, style] of FAR_SPECS) {
@@ -761,32 +791,21 @@ const approach = new THREE.CatmullRomCurve3([
   treeBase.clone()
 ]);
 
-// two more galaxies directly on the ribbon's route: real photographs, plane set
-// perpendicular to the path so the journey genuinely flies through them.
-const routeGalaxies = [];
+// two spherical star clusters directly on the ribbon's route: the camera flies through
+// their volume (stars all around, real parallax) instead of a flat disc sprite.
+const routeClusters = [];
 {
   const specs = [
-    { f: 0.36, R: 17, warm: true, seed: 21, arms: 2, pitch: 3.0, tint: [1.10, 0.96, 0.80], bright: 0.80 },
-    { f: 0.70, R: 11, warm: false, seed: 33, arms: 4, pitch: 3.4, tint: [0.90, 0.96, 1.10], bright: 0.80 }
+    { f: 0.36, R: 15, warm: true },
+    { f: 0.70, R: 10, warm: false }
   ];
   for (const sp of specs) {
     const c = approach.getPointAt(sp.f);
-    const tan = approach.getTangentAt(sp.f).normalize();
-    const mat = galaxyMaterial({ bright: sp.bright, seed: sp.seed, arms: sp.arms, pitch: sp.pitch, tint: sp.tint, dust: 0.85, core: 1.0, radius: sp.R });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sp.R * 2.56, sp.R * 2.56), mat);
-    mesh.position.copy(c);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
-    mesh.rotateZ(sp.f * 7.0);
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    // volumetric star layer (own colour palette), same orientation as the disc
-    const stars = buildTransitStars(sp.R, sp.warm, sp.f * 3.1, sp.f > 0.5 ? 'spiral4' : 'spiral');
     const grp = new THREE.Group();
     grp.position.copy(c);
-    grp.quaternion.copy(mesh.quaternion);
-    grp.add(stars);
+    grp.add(buildStarCluster(sp.R, sp.warm));
     scene.add(grp);
-    routeGalaxies.push({ mat: mesh.material, bright: sp.bright, starMats: [stars.material] });
+    routeClusters.push(grp);
   }
 }
 
@@ -1161,8 +1180,6 @@ function animate(now) {
   // Fade the galaxy strongly as the tree becomes the sole subject.
   const galaxyFade = 1 - 0.80 * smooth(t, 13, 24);
   galaxyMat.uniforms.uBright.value = galaxyFade * (1 - 0.78 * inside);
-  const routeVis = smooth(t, 11.4, 12.2);
-  for (const g of routeGalaxies) { g.mat.uniforms.uBright.value = g.bright * galaxyFade * routeVis; for (const m of g.starMats) m.uniforms.uAlphaMul.value = routeVis; }
   for (const obj of galaxySpin.children) {
     if (obj.isPoints && obj.material && obj.material.uniforms && obj.material.uniforms.uAlphaMul) {
       obj.material.uniforms.uAlphaMul.value = galaxyFade * (1 - 0.78 * inside);
