@@ -915,17 +915,9 @@ const approach = new THREE.CatmullRomCurve3([
 const routeClusters = [];
 {
   const cA = approach.getPointAt(0.28);
-  const tanA = approach.getTangentAt(0.28).normalize();
-  const RA = 24;
   const gA = new THREE.Group();
   gA.position.copy(cA);
-  gA.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tanA);
-  gA.rotateZ(0.8);
-  const matA = galaxyMaterial({ bright: 0.75, seed: 41, arms: 2, pitch: 3.25, tint: [1.06, 0.96, 0.82], dust: 0.85, core: 1.0, radius: RA });
-  const discA = new THREE.Mesh(new THREE.PlaneGeometry(RA * 2.56, RA * 2.56), matA);
-  discA.frustumCulled = false;
-  gA.add(discA);
-  gA.add(buildTransitStars(RA, true, 2.7, 'spiral'));
+  gA.add(buildStarCluster(15, true));   // glowing star-cluster orb instead of a second spiral (no twin-core look)
   scene.add(gA);
   routeClusters.push(gA);
 
