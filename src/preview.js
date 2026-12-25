@@ -49,7 +49,7 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 1400);
 
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(DPR);
-const BLOOM_BASE = 0.40;
+const BLOOM_BASE = 0.25;
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), BLOOM_BASE, 0.60, 0.82);
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(bloom);
@@ -182,8 +182,8 @@ void main(){
   float rift = smoothstep(0.44, 0.62, fbm3(d * 5.0 + vec3(2.0, 5.0, 1.0)));
   float mw = band * (0.30 + 0.95 * cloud) * (1.0 - 0.78 * rift * exp(-pow(lat / 0.085, 2.0)));
   vec3 col = vec3(0.0035, 0.0055, 0.013);
-  col += vec3(0.085, 0.12, 0.24) * mw * 0.30;
-  col += vec3(0.22, 0.17, 0.13) * pow(mw, 2.0) * 0.20;
+  col += vec3(0.085, 0.12, 0.24) * mw * 0.65;
+  col += vec3(0.22, 0.17, 0.13) * pow(mw, 2.0) * 0.45;
   float neb = smoothstep(0.56, 0.86, fbm3(d * 2.2 + 9.0));
   col += vec3(0.045, 0.09, 0.20) * neb * 0.30;
   float neb2 = smoothstep(0.62, 0.92, fbm3(d * 2.8 + 21.0));
@@ -250,16 +250,16 @@ void main(){
   vec3 cHii = vec3(1.0, 0.30, 0.40);
   float disk = exp(-r * 3.1) * 0.10 * (0.55 + 0.7 * cl);
   vec3 col = cDisk * disk;
-  col += cArm * arms * 0.26;
-  col += cYoung * pow(arms, 2.2) * 0.15 * smoothstep(0.30, 0.75, cl2);
+  col += cArm * arms * 0.46;
+  col += cYoung * pow(arms, 2.2) * 0.24 * smoothstep(0.30, 0.75, cl2);
   float hii = smoothstep(0.64, 0.84, fbm(p * 15.0 + 21.0)) * arms;
-  col += cHii * hii * 0.70;
+  col += cHii * hii * 0.12;
   vec2 bp = mat2(0.86, -0.5, 0.5, 0.86) * p;
   float bar = exp(-pow(bp.x / 0.27, 2.0) - pow(bp.y / 0.085, 2.0)) * 0.55;
   float bulge = exp(-r / 0.13) * 0.36 + bar * 0.18;
   col += cBulge * bulge;
   col += vec3(1.0, 0.80, 0.55) * exp(-r * 2.4) * 0.03;
-  col *= 1.0 - 0.88 * dust;
+  col *= 1.0 - 0.96 * dust;
   col += cCore * exp(-pow(r / 0.05, 1.6)) * 0.85;
   col += cCore * exp(-pow(r / 0.035, 2.0)) * 0.30;
   float edge = 1.0 - smoothstep(1.02, 1.26, r);
@@ -274,6 +274,33 @@ galaxyMat.uniforms.uR = { value: GAL.R };
 const galaxyPlane = new THREE.Mesh(new THREE.PlaneGeometry(GAL.R * 2.56, GAL.R * 2.56), galaxyMat);
 galaxyPlane.frustumCulled = false;
 galaxySpin.add(galaxyPlane);
+ // Independent distant galaxies, fixed in world space, with varied inclination and scale.
+ const distantGalaxies = new THREE.Group();
+ scene.add(distantGalaxies);
+ const distantSpecs = [
+ [-175,75,-300,46,-0.55,0.3,0.8], [155,42,-270,32,-1.42,0.2,-0.5],
+ [90,-95,-380,48,-0.8,0.4,1.1], [-125,-85,-210,24,-1.48,0.1,0.5],
+ [15,125,-450,55,-0.4,0.5,-0.8], [230,95,-480,40,-1.2,0.1,0.4],
+ [-260,5,-440,35,-0.9,0.2,-1.1], [110,65,150,27,-0.6,0.8,0.5],
+ [-100,-30,140,24,-1.45,0.2,0.9]
+ ];
+ for (const [x,y,z,r,rx,ry,rz] of distantSpecs) {
+   const mat = galaxyMat.clone();
+   mat.uniforms.uR.value = r;
+   mat.uniforms.uBright.value = 0.48;
+   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r*2.56,r*2.56),mat);
+   mesh.position.set(x,y,z); mesh.rotation.set(rx,ry,rz);
+   distantGalaxies.add(mesh);
+ }
+ // Tiny unresolved galaxies across the deep field, not foreground star sprites.
+ const deep = newData();
+ for(let i=0;i<220;i++){
+   const a=rand()*TAU, v=rand()*2-1, r=420+rand()*130;
+   push(deep,Math.cos(a)*Math.sqrt(1-v*v)*r,v*r,Math.sin(a)*Math.sqrt(1-v*v)*r,
+     mix([0.53,0.66,0.92],[0.95,0.68,0.39],rand()),0.25+rand()*0.7,0.13+rand()*0.25);
+ }
+ distantGalaxies.add(makeStars(deep,0,{twinkle:0,cap:3,near:2}));
+
 
 function buildGalaxyParticles() {
   const pop = mobile() ? 0.42 : 1;
@@ -295,7 +322,7 @@ function buildGalaxyParticles() {
     else if (k < 0.86) c = mix([0.85, 0.90, 1.0], [1.0, 0.95, 0.82], rand());
     else c = mix([1.0, 0.82, 0.58], [1.0, 0.70, 0.42], rand());
     const mag = Math.pow(rand(), 4.0);
-    push(d, x, y, z, c, 0.10 + mag * 0.45, 0.22 + rand() * 0.42 + mag * 0.22);
+    push(d, x, y, z, c, 0.10 + mag * 0.45, 0.09 + rand() * 0.20 + mag * 0.15);
   }
   // bulge stars
   const nBulge = Math.round(36000 * pop);
@@ -304,7 +331,7 @@ function buildGalaxyParticles() {
     const x = gauss() * s * R * 0.95, y = gauss() * s * R * 0.62, z = gauss() * s * R * 0.48;
     const c = mix([1.0, 0.78, 0.48], [1.0, 0.95, 0.84], rand());
     const mag = Math.pow(rand(), 3.0);
-    push(d, x, y, z, c, 0.10 + mag * 0.38, 0.24 + rand() * 0.40 + mag * 0.2);
+    push(d, x, y, z, c, 0.10 + mag * 0.38, 0.10 + rand() * 0.18 + mag * 0.12);
   }
   // smooth disk field
   const nDisk = Math.round(32000 * pop);
@@ -336,7 +363,7 @@ galaxySpin.add(buildGalaxyParticles());
     const c = rand() < 0.22 ? mix([1.0, 0.5, 0.42], [1.0, 0.8, 0.7], rand()) : mix([0.32, 0.46, 1.0], [0.8, 0.86, 1.0], rand());
     push(mist, x, y, z, c, (1.6 + rand() * 3.8) * (0.7 + r), 0.030 + rand() * 0.050);
   }
-  galaxySpin.add(makeStars(mist, 1, { twinkle: 0, cap: 44, near: 5 }));
+  // Remove round gas sprites; structured dust is rendered in the disk shader.
 }
 
 // soft halo / globular clusters around the galaxy
@@ -349,7 +376,7 @@ for (let i = 0; i < 120; i++) {
 }
 push(halo, 0, 0, 0, [1.0, 0.78, 0.5], 22, 0.05);
 push(halo, 0, 0, 0, [0.55, 0.68, 1.0], 64, 0.018);
-galaxySpin.add(makeStars(halo, 1, { twinkle: 0 }));
+// Remove conspicuous circular halo sprites.
 
 /* =====================================================================
    3. Deep-space starfield (满天繁星 + parallax)
@@ -894,7 +921,8 @@ function animate(now) {
   galaxySpin.rotation.z = 0;
   galaxyGroup.position.copy(G0);
   const inside = smooth(t, 4.2, 5.6) * (1 - smooth(t, 8.4, 10.0));
-  galaxyMat.uniforms.uBright.value = (1.0 - 0.30 * smooth(t, 14, 26)) * (1 - 0.28 * inside);
+  galaxyMat.uniforms.uBright.value = (1.0 - 0.88 * smooth(t, 13, 24)) * (1 - 0.18 * inside);
+  for (const obj of galaxySpin.children) if (obj.isPoints && obj.material.uniforms.uAlphaMul) obj.material.uniforms.uAlphaMul.value = 1 - 0.94 * smooth(t, 13, 24);
 
   // stream
   const hs = headState(t);
