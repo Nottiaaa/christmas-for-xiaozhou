@@ -228,6 +228,7 @@ uniform float uPitch;
 uniform vec3 uTint;
 uniform float uDust;
 uniform float uCore;
+uniform float uBlur;
 varying vec2 vP;
 const float PI = 3.14159265;
 const float TAU = 6.2831853;
@@ -245,7 +246,7 @@ void main(){
   float thW = th + (fbm(p * 1.7 + uSeed + 4.0) - 0.5) * 0.85 + (fbm(p * 4.4 + uSeed * 1.7 + 8.5) - 0.5) * 0.42;
   // keep the pitch identical to the particle layer (3.25 * log(1 + r*13)) so stars land on the arms
   float phase = uPitch * log(1.0 + max(r, 0.015) * 13.0);
-  float w = 0.17 + 0.30 * r;
+  float w = (0.17 + 0.30 * r) * uBlur;
   float arms;
   if (uArms < 3.0) {
     arms = ridge(thW - phase, w) + ridge(thW - phase - PI, w)
@@ -261,7 +262,7 @@ void main(){
   arms *= armFade * clump;
 
   // Dark dust lanes hugging the inner edge of each arm.
-  float dw = 0.075 + 0.13 * r;
+  float dw = (0.075 + 0.13 * r) * uBlur;
   float dsum = ridge(thW - phase + 0.33, dw) + ridge(thW - phase - PI + 0.33, dw)
              + 0.45 * ridge(thW - phase - PI * 0.5 + 0.33, dw * 1.35) + 0.45 * ridge(thW - phase - PI * 1.5 + 0.33, dw * 1.35);
   float dustN = 0.42 + 0.80 * fbm(p * 11.0 + uSeed * 5.0 + 37.0);
@@ -303,14 +304,14 @@ const GALAXY_VS = `uniform float uR; varying vec2 vP; void main(){ vP = position
 // Same full-quality galaxy shader for the main galaxy AND the distant ones — only the seed,
 // arm count/pitch, tint, dust, core scale and inclination differ (no simplified blobs).
 function galaxyMaterial(opts = {}) {
-  const { bright = 1, seed = 0, arms = 2, pitch = 3.25, tint = [1, 1, 1], dust = 0.92, core = 1, radius = GAL.R } = opts;
+  const { bright = 1, seed = 0, arms = 2, pitch = 3.25, tint = [1, 1, 1], dust = 0.92, core = 1, blur = 1, radius = GAL.R } = opts;
   return new THREE.ShaderMaterial({
     uniforms: {
       uBright: { value: bright },
       uSeed: { value: new THREE.Vector2(seed * 13.7, seed * 7.3) },
       uArms: { value: arms }, uPitch: { value: pitch },
       uTint: { value: new THREE.Color(tint[0], tint[1], tint[2]) },
-      uDust: { value: dust }, uCore: { value: core }, uR: { value: radius }
+      uDust: { value: dust }, uCore: { value: core }, uBlur: { value: blur }, uR: { value: radius }
     },
     vertexShader: GALAXY_VS, fragmentShader: GALAXY_FS,
     side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
@@ -457,17 +458,17 @@ function addFarGalaxy(x, y, z, r, rx, ry, rz, params) {
   return mesh;
 }
 const FAR_SPECS = [
-  // x, y, z, r, rx, ry, rz, { seed, arms, pitch, tint, bright }
-  [-210, 90, -330, 26, -0.5, 0.3, 0.6, { seed: 1, arms: 2, pitch: 3.0, tint: [0.82, 0.95, 1.12], bright: 0.50 }],
-  [240, 70, -400, 34, -1.25, 0.2, -0.4, { seed: 2, arms: 4, pitch: 3.6, tint: [1.0, 0.95, 0.88], bright: 0.50 }],
-  [-320, -50, -260, 18, -0.2, 0.9, 1.2, { seed: 3, arms: 2, pitch: 4.0, tint: [1.12, 0.92, 0.76], bright: 0.45 }],
-  [150, -120, -380, 22, -1.42, 0.4, 1.0, { seed: 4, arms: 2, pitch: 2.7, tint: [0.88, 0.95, 1.08], bright: 0.45 }],
-  [60, 150, -460, 30, -0.4, 0.5, -0.8, { seed: 5, arms: 4, pitch: 3.4, tint: [0.82, 0.95, 1.12], bright: 0.44 }],
-  [-150, -160, -240, 16, -1.45, 0.1, 0.5, { seed: 6, arms: 2, pitch: 3.8, tint: [1.06, 0.95, 0.84], bright: 0.42 }],
-  [320, 40, -440, 20, -0.6, 0.6, -1.0, { seed: 7, arms: 4, pitch: 2.9, tint: [1.0, 0.92, 0.85], bright: 0.44 }],
-  [-60, 130, -300, 15, -1.35, 0.2, 0.3, { seed: 8, arms: 2, pitch: 3.5, tint: [1.1, 0.9, 0.75], bright: 0.42 }],
-  [210, -80, -200, 12, -1.5, 0.3, 0.7, { seed: 9, arms: 2, pitch: 3.2, tint: [0.8, 0.92, 1.1], bright: 0.42 }],
-  [-280, 10, -430, 28, -0.7, 0.4, -0.6, { seed: 10, arms: 4, pitch: 3.1, tint: [1.0, 0.93, 0.82], bright: 0.46 }]
+  // x, y, z, r, rx, ry, rz, { seed, arms, pitch, tint, bright, blur, core }
+  [-210, 90, -330, 24, -0.5, 0.3, 0.6, { seed: 1, arms: 2, pitch: 3.0, tint: [0.92, 0.95, 1.02], bright: 0.26, blur: 2.0, core: 2.0 }],
+  [240, 70, -400, 30, -1.25, 0.2, -0.4, { seed: 2, arms: 4, pitch: 3.6, tint: [1.02, 0.96, 0.86], bright: 0.24, blur: 2.4, core: 2.2 }],
+  [-320, -50, -260, 16, -0.2, 0.9, 1.2, { seed: 3, arms: 2, pitch: 4.0, tint: [1.06, 0.93, 0.8], bright: 0.22, blur: 2.2, core: 2.4 }],
+  [150, -120, -380, 20, -1.42, 0.4, 1.0, { seed: 4, arms: 2, pitch: 2.7, tint: [0.92, 0.95, 1.0], bright: 0.22, blur: 1.8, core: 2.0 }],
+  [60, 150, -460, 28, -0.4, 0.5, -0.8, { seed: 5, arms: 4, pitch: 3.4, tint: [0.94, 0.96, 1.02], bright: 0.22, blur: 2.5, core: 2.2 }],
+  [-150, -160, -240, 14, -1.45, 0.1, 0.5, { seed: 6, arms: 2, pitch: 3.8, tint: [1.04, 0.96, 0.86], bright: 0.20, blur: 2.3, core: 2.4 }],
+  [320, 40, -440, 18, -0.6, 0.6, -1.0, { seed: 7, arms: 4, pitch: 2.9, tint: [1.0, 0.94, 0.86], bright: 0.22, blur: 2.0, core: 2.2 }],
+  [-60, 130, -300, 13, -1.35, 0.2, 0.3, { seed: 8, arms: 2, pitch: 3.5, tint: [1.05, 0.93, 0.8], bright: 0.20, blur: 2.3, core: 2.4 }],
+  [210, -80, -200, 11, -1.5, 0.3, 0.7, { seed: 9, arms: 2, pitch: 3.2, tint: [0.9, 0.94, 1.02], bright: 0.20, blur: 1.9, core: 2.0 }],
+  [-280, 10, -430, 26, -0.7, 0.4, -0.6, { seed: 10, arms: 4, pitch: 3.1, tint: [1.02, 0.95, 0.84], bright: 0.22, blur: 2.2, core: 2.2 }]
 ];
 for (const [x, y, z, r, rx, ry, rz, params] of FAR_SPECS) {
   addFarGalaxy(x, y, z, r, rx, ry, rz, params);
@@ -573,6 +574,24 @@ scene.add(tree);
   );
 }
 
+// tree trunk: a slender warm column of stardust that appears once the tree is complete
+const trunkAlpha = { value: 0 };
+let trunkPoints;
+{
+  const trunk = newData();
+  for (let i = 0, n = 2200; i < n; i++) {
+    const v = rand();                         // 0 = top of trunk, 1 = bottom
+    const y = -2.55 - v * 1.35;
+    const rr = (0.26 + 0.10 * rand()) * (0.65 + 0.55 * v);
+    const a = rand() * TAU;
+    const c = mix([0.52, 0.33, 0.18], [0.95, 0.72, 0.44], rand());
+    push(trunk, Math.cos(a) * rr, y, Math.sin(a) * rr, c, 0.016 + rand() * 0.02, 0.45 + rand() * 0.35, 0);
+  }
+  trunkPoints = makeStars(trunk, 0, { twinkle: 0.3 });
+  trunkPoints.material.uniforms.uAlphaMul = trunkAlpha;
+  tree.add(trunkPoints);
+}
+
 // top star + burst ring
 const topU = { uScale: { value: 1 }, uAlphaMul: { value: 1 } };
 const ringU = { uScale: { value: 1 }, uAlphaMul: { value: 1 } };
@@ -617,23 +636,52 @@ function pickOrigin() {
   return best;
 }
 const _o = pickOrigin();
-const origin = _o.v, OR = _o.r, OTH = _o.th;
+const OR = _o.r, OTH = _o.th;
+// The logarithmic arm the journey follows (found by pickOrigin above).
+const armOff = OTH - 3.25 * Math.log(1 + OR * 13);
+const armTh = (r) => 3.25 * Math.log(1 + r * 13) + armOff;
+// The golden ribbon now leaves from the galactic core: the camera spirals down this arm into it.
+const origin = galW(0.12, armTh(0.12), 0);
 const treeBase = new THREE.Vector3(...spiral(1, 0.52));
 
 const treeCurvePts = [];
 for (let i = 0; i <= 240; i++) treeCurvePts.push(new THREE.Vector3(...spiral(1 - i / 240, 0.52)));
 const treeCurve = new THREE.CatmullRomCurve3(treeCurvePts);
 
-// Gentle, monotonic curve out of the galaxy arm toward the tree base — no winding loop,
-// so the trailing camera never whips around when following the golden ribbon.
+// Gentle, monotonic curve from the galactic core out toward the tree base — no winding
+// loop, so the trailing camera never whips around when following the golden ribbon.
 const approach = new THREE.CatmullRomCurve3([
   origin.clone(),
-  new THREE.Vector3(-32, -21, -40),
-  new THREE.Vector3(-22, -14, -28),
-  new THREE.Vector3(-11, -7, -15),
-  new THREE.Vector3(-3, -3.5, -5),
+  new THREE.Vector3(-16.5, -9.1, -84.8),
+  new THREE.Vector3(-13.3, -11.8, -77.2),
+  new THREE.Vector3(-10.4, -13.0, -66.9),
+  new THREE.Vector3(-7.8, -12.7, -53.8),
+  new THREE.Vector3(-5.6, -10.9, -38.0),
+  new THREE.Vector3(-3.6, -7.5, -19.5),
   treeBase.clone()
 ]);
+
+// two more galaxies directly on the ribbon's route: after the main galaxy core the
+// journey flies straight through these two before reaching the tree.
+const routeGalaxies = [];
+{
+  const specs = [
+    { f: 0.36, R: 16, seed: 21, arms: 2, pitch: 3.0, tint: [0.9, 0.95, 1.05], bright: 0.8, dust: 0.85, core: 1.0 },
+    { f: 0.70, R: 11, seed: 33, arms: 4, pitch: 3.4, tint: [1.06, 0.95, 0.82], bright: 0.8, dust: 0.8, core: 1.1 }
+  ];
+  for (const g of specs) {
+    const c = approach.getPointAt(g.f);
+    const tan = approach.getTangentAt(g.f).normalize();
+    const mat = galaxyMaterial({ ...g, radius: g.R });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(g.R * 2.56, g.R * 2.56), mat);
+    mesh.position.copy(c);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
+    mesh.rotateZ(g.f * 7.0);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    routeGalaxies.push({ mat, bright: g.bright });
+  }
+}
 
 // combined polyline for ribbon + particles
 const pathPts = [], pathU = [];
@@ -662,7 +710,7 @@ function buildRibbon() {
   const M = pathPts.length, W = 3;
   const pos = [], uv = [], idx = [];
   const widthFn = (u) => {
-    if (u < uBase) return 0.075 + 2.4 * Math.pow(1 - smooth(u, 0, uBase * 0.97), 1.4);
+    if (u < uBase) return 0.05 + 0.9 * Math.pow(1 - smooth(u, 0, uBase * 0.97), 1.4);
     return 0.056 + 0.016 * Math.sin(u * 260);
   };
   for (let s = 0; s < 2; s++) {
@@ -702,7 +750,7 @@ void main(){
   float strands = 0.62 + 0.38 * cos(v.y * 26.0 + sin(v.x * 170.0 - clock * 2.2) * 1.7);
   float reveal = 1.0 - smoothstep(head - 0.003, head, v.x);
   float age = max(head - v.x, 0.0);
-  float tail = exp(-age / 0.085);
+  float tail = exp(-age / 0.30);
   float onTree = smoothstep(uBase - 0.008, uBase + 0.02, v.x);
   float bright = reveal * mix(tail, max(tail, 0.36), onTree);
   float headGlow = exp(-age / 0.005) * 1.5;
@@ -716,7 +764,7 @@ ribbon.frustumCulled = false;
 scene.add(ribbon);
 
 // stream particles
-const streamU = { uHead: { value: 0 }, uVisible: { value: 0 }, uTail: { value: 0.07 } };
+const streamU = { uHead: { value: 0 }, uVisible: { value: 0 }, uTail: { value: 0.22 } };
 const streamMat = new THREE.ShaderMaterial({
   uniforms: { uTime: uniforms.uTime, uFocal: uniforms.uFocal, uHead: streamU.uHead, uVisible: streamU.uVisible, uTail: streamU.uTail },
   vertexShader: `
@@ -781,7 +829,7 @@ void main(){
 const headU = { uScale: { value: 1 }, uAlphaMul: { value: 1 } };
 const headData = newData();
 push(headData, 0, 0, 0, [1.0, 0.86, 0.58], 1.5, 1.0);
-const headFlare = makeStars(headData, 2, { uniforms: headU, twinkle: 0 });
+const headFlare = makeStars(headData, 2, { uniforms: headU, twinkle: 0, cap: 40 });
 headFlare.visible = false;
 scene.add(headFlare);
 
@@ -804,8 +852,10 @@ const _up = new THREE.Vector3(0, 1, 0);
 // Catmull-Rom analytic tangent, so the trailing camera never wobbles during the chase.
 const trailPts = [];
 for (let i = 0; i <= 400; i++) trailPts.push(approach.getPointAt(i / 400));
+const RIBBON_GO = 11.4;        // ribbon leaves the galactic core
+const RIBBON_ARRIVE = 14.0;    // ribbon reaches the tree base (climax)
 function followCam(t, back, up, side) {
-  const e = smoother((t - 8.6) / 5.4);
+  const e = smoother((t - RIBBON_GO) / (RIBBON_ARRIVE - RIBBON_GO));
   const f = e * 400;
   const i0 = Math.min(399, Math.floor(f));
   const a = trailPts[i0], b = trailPts[i0 + 1];
@@ -814,21 +864,26 @@ function followCam(t, back, up, side) {
   const U = new THREE.Vector3().crossVectors(R, T).normalize();
   return a.clone().addScaledVector(T, -back).addScaledVector(U, up).addScaledVector(R, side);
 }
-// 0–2.4 深空远景 → 2.4–5.4 俯冲进入 → 5.4–8.4 贴旋臂穿行 → 8.6 星流出发 →
-// 9.8–12.8 追星流飞出（弧线绕过树）→ 14.4+ 环绕圣诞树。
+// 0–2.4 深空远景 → 2.4–5.2 俯冲进入 → 5.2–11.5 沿旋臂盘旋下沉到核心 →
+// 11.4 丝带从核心射出 → 12–13.6 追丝带飞出 → 14.4+ 环绕圣诞树。
 // Keys are spaced so the Catmull-Rom tangent stays smooth (no dive / departure spikes).
 const camKeys = [
   { t: 0,    p: new THREE.Vector3(26, 14, 82) },
   { t: 2.4,  p: new THREE.Vector3(14, 10, 54) },
   { t: 4.0,  p: new THREE.Vector3(2, 4, 28) },
-  { t: 5.4,  p: galW(1.22, OTH - 0.32, 0.18 * GAL.R) },
-  { t: 7.0,  p: galW(1.00, OTH - 0.26, 0.06 * GAL.R) },
-  { t: 8.4,  p: galW(0.86, OTH - 0.10, 0.02 * GAL.R) },
-  { t: 9.3,  p: new THREE.Vector3(-32.7, -25.2, -52.5) },
-  { t: 10.2, p: new THREE.Vector3(-24.3, -23.4, -51.9) },
-  { t: 11.1, p: new THREE.Vector3(-17.1, -19.8, -47.1) },
-  { t: 12.0, p: followCam(12.0, 7.5, 2.6, 2.5) },
-  { t: 13.2, p: followCam(13.2, 7.5, 2.3, 4.2) },
+  { t: 5.2,  p: galW(1.02, armTh(1.02) + 0.08, 0.10 * GAL.R) },
+  { t: 6.4,  p: galW(0.84, armTh(0.84) + 0.03, 0.055 * GAL.R) },
+  { t: 7.6,  p: galW(0.66, armTh(0.66), 0.040 * GAL.R) },
+  { t: 8.8,  p: galW(0.50, armTh(0.50), 0.030 * GAL.R) },
+  { t: 9.8,  p: galW(0.36, armTh(0.36), 0.026 * GAL.R) },
+  { t: 10.6, p: new THREE.Vector3(-28.6, 5.0, -102.5) },
+  { t: 11.4, p: followCam(11.4, 14.0, 3.2, 0) },
+  { t: 11.8, p: followCam(11.8, 14.0, 3.2, 0) },
+  { t: 12.2, p: followCam(12.2, 13.6, 3.2, 0.4) },
+  { t: 12.6, p: followCam(12.6, 13.0, 3.1, 0.9) },
+  { t: 13.0, p: followCam(13.0, 12.2, 3.0, 1.6) },
+  { t: 13.4, p: followCam(13.4, 11.0, 2.8, 2.4) },
+  { t: 13.8, p: followCam(13.8, 9.5, 2.6, 3.2) },
   { t: 14.4, p: new THREE.Vector3(-5.5, 2.2, 5.0) },
   { t: 17.5, p: new THREE.Vector3(0.5, 3.0, 11.5) },
   { t: 20.5, p: new THREE.Vector3(4.5, 2.2, 15.0) },
@@ -971,10 +1026,10 @@ const tmpAhead = new THREE.Vector3();
 
 function headState(t) {
   // returns head position + u along combined path
-  if (t < 8.6) return { u: 0, pos: origin.clone(), vis: smooth(t, 3.5, 6.5) };
-  if (t < 14) {
-    const e = smoother((t - 8.6) / 5.4);
-    return { u: uBase * e, pos: approach.getPointAt(e), vis: smooth(t, 8.6, 9.3) };
+  if (t < RIBBON_GO) return { u: 0, pos: origin.clone(), vis: smooth(t, 3.5, 6.5) };
+  if (t < RIBBON_ARRIVE) {
+    const e = smoother((t - RIBBON_GO) / (RIBBON_ARRIVE - RIBBON_GO));
+    return { u: uBase * e, pos: approach.getPointAt(e), vis: smooth(t, RIBBON_GO, RIBBON_GO + 0.7) };
   }
   if (t < 26.5) {
     const e = smoother((t - 14) / 12.5);
@@ -995,13 +1050,14 @@ function animate(now) {
   // galaxy slow spin + slight dim during finale
   galaxySpin.rotation.z = 0;
   galaxyGroup.position.copy(G0);
-  const inside = smooth(t, 4.2, 5.6) * (1 - smooth(t, 8.4, 10.0));
+  const inside = smooth(t, 4.6, 6.0) * (1 - smooth(t, 10.8, 12.5));
   // Fade the galaxy strongly as the tree becomes the sole subject.
   const galaxyFade = 1 - 0.80 * smooth(t, 13, 24);
-  galaxyMat.uniforms.uBright.value = galaxyFade * (1 - 0.20 * inside);
+  galaxyMat.uniforms.uBright.value = galaxyFade * (1 - 0.78 * inside);
+  for (const g of routeGalaxies) g.mat.uniforms.uBright.value = g.bright * galaxyFade;
   for (const obj of galaxySpin.children) {
     if (obj.isPoints && obj.material && obj.material.uniforms && obj.material.uniforms.uAlphaMul) {
-      obj.material.uniforms.uAlphaMul.value = galaxyFade;
+      obj.material.uniforms.uAlphaMul.value = galaxyFade * (1 - 0.78 * inside);
     }
   }
 
@@ -1015,18 +1071,19 @@ function animate(now) {
   if (headFlare.visible) {
     headFlare.position.copy(hs.pos);
     const fade = 1 - smooth(t, 26.4, 27.4);
-    headU.uScale.value = (0.75 + 0.25 * Math.sin(elapsed * 5.5)) * (0.6 + 0.4 * smooth(t, 8.6, 9.6));
+    headU.uScale.value = (0.75 + 0.25 * Math.sin(elapsed * 5.5)) * (0.6 + 0.4 * smooth(t, RIBBON_GO, RIBBON_GO + 1.0));
     headU.uAlphaMul.value = hs.vis * fade;
   }
   // beacon in the galaxy arm flares before the stream departs
-  const ignite = smooth(t, 4.5, 8.8);
-  beaconU.uScale.value = 0.65 + 0.55 * ignite + 0.18 * Math.sin(elapsed * 3.1) + 0.5 * Math.exp(-Math.pow((t - 8.8) / 0.5, 2));
+  const ignite = smooth(t, 4.5, RIBBON_GO);
+  beaconU.uScale.value = 0.65 + 0.55 * ignite + 0.18 * Math.sin(elapsed * 3.1) + 0.5 * Math.exp(-Math.pow((t - RIBBON_GO) / 0.5, 2));
   beaconU.uAlphaMul.value = 0.75 + 0.25 * Math.sin(elapsed * 2.3) + 0.4 * ignite;
 
   // tree lighting follows the stream up the spiral
   const arrival = smoother((t - 13.6) / 12.4);
   uniforms.uArrival.value = arrival;
   tree.visible = t >= 13.4;
+  trunkAlpha.value = smooth(t, 24.5, 27.0);
 
   // apex star + light wave down the tree
   const starOn = smooth(t, 26.1, 26.6);
@@ -1043,7 +1100,7 @@ function animate(now) {
     ringU.uScale.value = 0.4 + ringT * 2.0;
     ringU.uAlphaMul.value = (1 - ringT) * (1 - ringT) * 0.30;
   }
-  bloom.strength = BLOOM_BASE + 0.18 * flash - 0.12 * inside;
+  bloom.strength = BLOOM_BASE + 0.18 * flash - 0.28 * inside;
 
   // camera
   if (t >= 32) {
@@ -1069,9 +1126,10 @@ function animate(now) {
     forward.normalize();
     tmpLook.copy(tmpPos).addScaledVector(forward, 20);
     tmpLook.lerp(gc, (1 - smoother((t - 0.4) / 3.0)) * 0.9);
-    // Lock onto the tree before the camera passes it, so the forward-tangent look (which points
-    // away once past the tree) never fights the tree-look. Blend fully in by t≈14.
-    tmpLook.lerp(treeLook, smoother((t - 10.5) / 3.5));
+    // Spiral phase: keep the galactic core in frame while orbiting down the arm.
+    tmpLook.lerp(gc, smooth(t, 4.6, 5.8) * (1 - smooth(t, 10.6, 11.4)));
+    // Ribbon leaves the core -> lock onto the tree.
+    tmpLook.lerp(treeLook, smoother((t - 11.4) / 3.8));
     camera.lookAt(tmpLook);
     // subtle banking while skimming the arm
     const roll = 0;
@@ -1080,7 +1138,7 @@ function animate(now) {
   // speed-feel FOV: widen while diving inside and while chasing the stream out
   {
     const dive = smooth(t, 2.8, 4.6) * (1 - smooth(t, 6.6, 8.4));
-    const chase = smooth(t, 9.2, 10.2) * (1 - smooth(t, 11.8, 13.2));
+    const chase = smooth(t, 11.4, 12.2) * (1 - smooth(t, 13.4, 14.6));
     const fov = (mobile() ? 50 : 40) + 3 * dive + 3 * chase;
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov; camera.updateProjectionMatrix();
@@ -1090,6 +1148,7 @@ function animate(now) {
 
   document.body.classList.toggle('finale', t >= 29.5);
   document.body.classList.toggle('arrived', t >= 32);
+  document.body.classList.toggle('greeted', t >= 27.4);
   composer.render();
   if (++frames === 4) document.body.dataset.ready = 'true';
 }
@@ -1113,6 +1172,9 @@ if (params.has('dump')) {
   dump.probe = {
     origin: origin.toArray().map(n => +n.toFixed(1)),
     treeBase: treeBase.toArray().map(n => +n.toFixed(1)),
+    normal: galW(0, 0, 1).sub(galW(0, 0, 0)).toArray().map(n => +n.toFixed(2)),
+    armProbe: [1.28, 1.02, 0.76, 0.52, 0.34, 0.22, 0.12, 0.06].map(r => [r, ...galW(r, armTh(r), 0).toArray().map(n => +n.toFixed(1))]),
+    fcProbe: [11.5, 11.7, 12.0, 12.4, 13.0, 13.4].map(t => [t, ...followCam(t, 6.0, 2.2, 0).toArray().map(n => +n.toFixed(1))]),
     galW120: galW(1.20, OTH - 0.30, 0.15 * GAL.R).toArray().map(n => +n.toFixed(1)),
     galW100: galW(1.00, OTH - 0.26, 0.06 * GAL.R).toArray().map(n => +n.toFixed(1)),
     galW086: galW(0.86, OTH - 0.10, 0.02 * GAL.R).toArray().map(n => +n.toFixed(1)),
@@ -1132,7 +1194,8 @@ if (params.has('dump')) {
     _fwd.normalize();
     const _look = _p.clone().addScaledVector(_fwd, 20);
     _look.lerp(gc, (1 - smoother((tt - 0.4) / 3.0)) * 0.9);
-    _look.lerp(treeLook, smoother((tt - 10.5) / 3.5));
+    _look.lerp(gc, smooth(tt, 4.6, 5.8) * (1 - smooth(tt, 10.6, 11.4)));
+    _look.lerp(treeLook, smoother((tt - 11.4) / 3.8));
     _look.sub(_p).normalize();
     dump.looks.push([+tt.toFixed(1), +_look.x.toFixed(3), +_look.y.toFixed(3), +_look.z.toFixed(3)]);
   }
