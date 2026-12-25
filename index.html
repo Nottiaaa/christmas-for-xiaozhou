@@ -1372,6 +1372,8 @@ const tmpPos = new THREE.Vector3();
 const tmpLook = new THREE.Vector3();
 const tmpAhead = new THREE.Vector3();
 const tmpSea = new THREE.Vector3();
+const tmpBandLook = new THREE.Vector3();
+const bandLookDir = new THREE.Vector3(0.27, -0.47, -0.84).normalize();   // along the Milky Way band, away from the galaxy
 const domeBandN = new THREE.Vector3(0.42, 0.80, 0.42).normalize();
 
 function headState(t) {
@@ -1480,7 +1482,12 @@ window.addEventListener('beforeunload', () => document.body.classList.add('leavi
     if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
     forward.normalize();
     tmpLook.copy(tmpPos).addScaledVector(forward, 20);
-    tmpLook.lerp(gc, (1 - smoother((t - 0.4) / 3.0)) * 0.9);
+    if (t < 5.8) {
+      // opening: only the Milky Way band (no galaxy in frame); then the look swings to the galaxy
+      tmpBandLook.copy(tmpPos).addScaledVector(bandLookDir, 80);
+      tmpLook.lerp(tmpBandLook, 1 - smooth(t, 2.2, 4.4));
+      tmpLook.lerp(gc, smooth(t, 3.4, 5.0));
+    }
     // Spiral phase: keep the galactic core in frame while orbiting down the arm.
     tmpLook.lerp(gc, smooth(t, 4.6, 5.8) * (1 - smooth(t, 10.6, 11.4)));
     // Ribbon leaves the core -> lock onto the tree.
@@ -1549,7 +1556,11 @@ if (params.has('dump')) {
     if (_fwd.lengthSq() < 0.001) _fwd.set(0, 0, -1);
     _fwd.normalize();
     const _look = _p.clone().addScaledVector(_fwd, 20);
-    _look.lerp(gc, (1 - smoother((tt - 0.4) / 3.0)) * 0.9);
+    if (tt < 5.8) {
+      const _bl = _p.clone().addScaledVector(bandLookDir, 80);
+      _look.lerp(_bl, 1 - smooth(tt, 2.2, 4.4));
+      _look.lerp(gc, smooth(tt, 3.4, 5.0));
+    }
     _look.lerp(gc, smooth(tt, 4.6, 5.8) * (1 - smooth(tt, 10.6, 11.4)));
     _look.lerp(treeLook, smoother((tt - 11.4) / 3.8));
     _look.sub(_p).normalize();
