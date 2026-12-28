@@ -1,40 +1,75 @@
+<div align="center">
+
 # 银河里，给小周种一棵树
 
-电影级宇宙旅行（V14）：**一片星海**（银河带 + 密星 + 带十字星芒的亮星）→ 点击后镜头转向主银河 → 俯冲进外旋臂 → 沿旋臂盘旋下沉到核心 → 金色丝带从核心射出 → 沿途直穿两个别的星系 → 丝带抵达树底、盘旋成树 → 树成后出现树干与「小周 / Merry Christmas!」祝福 → 环绕圣诞树。
+一场从银河深处启程、最终抵达圣诞树的 3D 宇宙旅程。
 
-Three.js / GLSL 构建。点击画面开始（音乐与动画共用同一时钟），支持拖动旋转、滚轮/双指缩放。
+[**进入在线体验 →**](https://nottiaaa.github.io/christmas-for-xiaozhou/)
 
-[在线预览](https://nottiaaa.github.io/christmas-for-xiaozhou/)（由 main 分支发布）
+![Three.js](https://img.shields.io/badge/Three.js-0.180.0-black?style=flat-square&logo=threedotjs&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f1e05a?style=flat-square&logo=javascript&logoColor=222)
+![WebGL](https://img.shields.io/badge/WebGL-2-990000?style=flat-square)
+![Deploy](https://img.shields.io/badge/Deploy-GitHub%20Pages-222?style=flat-square&logo=githubpages&logoColor=white)
 
-## V14 相对 V12.1 的改动
+</div>
 
-- **银河**：不规则（flocculent）旋臂、贴臂暗尘带、克制的 HII 区域；去除粉色斑块、圆形光晕与过曝核心；终章银河压暗，圣诞树成为唯一视觉主体。
-- **多尺度深空**：开场是面向银河带的密集星海（18.5 万颗远星 + 6 万颗银河带星 + 2600 颗带星芒的亮星，再加星云色晕）；远处 10+18 个星系是**三维粒子星系**，形态混搭（2 臂 / 4 臂旋臂、椭圆、侧视、不规则），暖金 / 冷蓝不同配色，整体放大并拉近，开场即可看到多颗大星系；另有约 240 个微小未解析星系。沿途还要**直穿一颗完整的第二旋涡星系**（同样的盘面着色器 + 星粒子，从正面扎进盘面穿过去）和一个球状星团。
-- **运镜**：俯冲进主银河外旋臂 → 沿同一条对数旋臂盘旋下沉约 1 圈（镜头始终对着核心）→ 到达核心 → 丝带从核心射出 → 追丝带穿两个星系 → 抵达树底；之后绕行圣诞树。移除了跟随时抖动、穿过树体等问题；稳定上方向、无滚转。
-- **开场**：从更远的深空起步（相机距主银河更远），先看到星空与多颗不同的星系，而不是主银河特写。
-- **音乐同步**：实测 Cornfield Chase 音频 RMS 包络，高潮（管风琴进入）在 **42.2–42.4 s**（+14 dB 跳变），取 **42.3 s**，替代原硬编码的 45 s。保留 `?climax=<秒>` 参数以便试听校准。
-- **树**：树成之后出现暖色**树干**，并出现「小周」与「Merry Christmas!」祝福文字：**手写字体**（马善政毛笔楷书 + Caveat），**由星光粒子从左到右聚成字形，再凝实**为手写体。
-- **界面**：移除多余装饰文字与按钮，仅保留小型音乐控制；点击画面开始音乐与动画。
+---
 
-## 开发
+## ✨ 体验内容
 
-修改 `src/preview.js` 或 `src/shell.html`，运行 `node src/build.mjs` 重新生成根目录 `index.html`。GitHub Pages 从 main 根目录发布。需要联网加载 Three.js CDN（importmap 指向 jsdelivr）。
+| 场景 | 内容 |
+| --- | --- |
+| 🌌 银河启程 | 从星海出发，穿越旋臂、星系与星团 |
+| 🌀 深空运镜 | 沿银河旋臂盘旋下沉，追随金色星光丝带 |
+| 🎄 圣诞树生成 | 星光汇聚成树，并显现「小周」与节日祝福 |
+| 🎵 音乐与动画 | 点击画面开始旅程，音乐与动画同步 |
 
-调试辅助：`?t=<秒>` 跳转到指定时刻静态渲染；`?dump=1` 输出相机轨迹/视线采样与着色器错误诊断到 `document.body.dataset.dump`；`?climax=<秒>` 覆盖高潮时间点。
+**操作方式：** 点击画面开始；拖动旋转视角，滚轮或双指缩放。右下角按钮控制音乐。
 
-## 验证记录（无头 Chrome 1280×800 渲染）
+## 🛠️ 技术
 
-- 关键帧（t = 0 / 4 / 6 / 8 / 10 / 11 / 12 / 13 / 14 / 16 / 18 / 28 / 32）均可正常渲染：WebGL 2 初始化成功、无着色器编译错误、无控制台报错、无过曝（饱和像素占比 ≈ 0）。
-- 相机连续性数值检查（每 0.1 s 采样 32 s 全程）：最大路径转向 ≈ 379°/s、最大视线转向 ≈ 273°/s（均发生在「丝带离开核心后追拍」的叙事性转向）；镜头距树轴最近 5.8 单位（树最大半径 2.7，不穿模）。
-- 移动端（<700px）自动降低粒子密度并提高相机距离。
+- **Three.js 0.180.0**：三维场景与粒子效果
+- **JavaScript ES Modules**：动画、交互与场景逻辑
+- **GLSL / WebGL 2**：自定义着色器与实时渲染
+- **GitHub Pages**：静态页面部署
+- **Google Fonts**：Long Cang、Caveat 手写字体
 
-## 已知限制
+## 💻 本地运行
 
-- **音乐授权未核实**：`Cornfield Chase.mp3` 为 Hans Zimmer《星际穿越》原声，项目按作者决定保留使用；如公开发布请自行确认授权或替换为合法曲目。
-- 需要联网加载 Three.js CDN；无网络时显示提示。
-- 关键帧由无头 Chrome（SwiftShader 软件渲染）生成，真机 GPU 帧率未测；建议在目标设备上实测。
+需要安装 Node.js。克隆仓库后执行：
 
-## 字体
+```bash
+git clone https://github.com/Nottiaaa/christmas-for-xiaozhou.git
+cd christmas-for-xiaozhou
+node src/build.mjs
+```
 
-- 中文手写：**Long Cang（龙藏体）**，SIL Open Font License 1.1（Google Fonts）。已按祝福语字符做子集，压缩为 `assets/fonts/longcang.woff2`。
-- 英文手写：**Caveat**，SIL Open Font License 1.1（Google Fonts），`assets/fonts/caveat.woff2`。
+生成的 `index.html` 可通过任意本地静态服务器访问。项目依赖网络加载 Three.js CDN。
+
+## 📁 项目结构
+
+```text
+.
+├── index.html          # 构建生成的页面
+├── src/
+│   ├── preview.js      # 场景、动画与交互逻辑
+│   ├── shell.html      # 页面结构与样式
+│   └── build.mjs       # 构建脚本
+└── assets/
+    └── fonts/          # 本地字体文件
+```
+
+## 🔧 调试参数
+
+| 参数 | 用途 |
+| --- | --- |
+| `?t=<秒>` | 跳转到指定时间进行静态预览 |
+| `?climax=<秒>` | 调整音乐高潮时间点 |
+| `?dump=1` | 输出相机轨迹与着色器诊断信息 |
+
+## 📝 说明
+
+- 页面需要支持 **WebGL 2** 的浏览器，并保持网络连接以加载 Three.js。
+- 移动端会自动调整粒子密度与相机距离；实际帧率取决于设备 GPU。
+- 仓库中的 `Cornfield Chase.mp3` 涉及第三方音乐版权，公开传播前请确认授权。
+- 字体：Long Cang 与 Caveat，采用 SIL Open Font License 1.1。
