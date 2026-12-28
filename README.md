@@ -1,6 +1,8 @@
 <div align="center">
 
-# 银河里，给小周种一棵树
+# 星河来信
+
+*A Letter Across the Stars*
 
 一场从银河深处启程、最终抵达圣诞树的 3D 宇宙旅程。
 
